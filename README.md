@@ -1,21 +1,42 @@
 # Time-lapse
 
-Photoshop UXP panel for per-canvas time-lapse recording, built with [bubblydoo/uxp-toolkit](https://github.com/bubblydoo/uxp-toolkit). The panel follows the Photoshop UI language.
+Time-lapse records each Photoshop canvas as its own time-lapse. Turn recording on once for a document. The plugin keeps capturing strokes after you close and reopen Photoshop, until you turn recording off.
 
-## What it does
+## Requirements
 
-- Shows the active document name, size, and layer count
-- **Refresh document info** reads the document with a typed `batchPlay` command
-- **Add empty layer** creates a layer through `executeAsModal`
+- Windows
+- Photoshop 24.2 or later
+- Generator enabled in Photoshop
 
-## Build
+## Install
+
+1. Download [Time-lapse-1.0.0.zip](https://github.com/Kaori2499/Time-Lapse/releases/download/v1.0.0/Time-lapse-1.0.0.zip) and extract it.
+2. Open the extracted folder and run `Install.bat`.
+3. If the Generator copy fails, right-click `Install.bat` and choose **Run as administrator**.
+4. Open Photoshop and go to **Edit → Preferences → Plugins**.
+5. Check **Enable Generator**, then restart Photoshop.
+6. Open **Plugins → Time-lapse → Time-lapse**.
+
+The installer copies the panel into `%APPDATA%\Adobe\UXP\Plugins\External`, copies the Generator plugin into each detected Photoshop `Plug-ins\Generator` folder, and copies `ffmpeg.exe` into `%APPDATA%\UXPToolkitDemo\ffmpeg`.
+
+## Use
+
+1. Open a document and turn on **Time-lapse Recording**.
+2. Draw. Duration comes from the captured frames at 25 fps. Size is the disk space those frames use.
+3. Click **Export video** to write an MP4 and open its folder.
+4. Click **Delete record**, then **Confirm**, to remove the current canvas recording.
+
+Each canvas stores its own frames under `%APPDATA%\UXPToolkitDemo\records`. Capture uses medium JPEG quality and a 1280 px long side.
+
+## Build from source
 
 ```bash
 bun install
 bun run build
+bun run install-ps
 ```
 
-The plugin files are written to `dist/`.
+`bun run package` writes `release/Time-lapse-1.0.0.zip`.
 
 ## Icons
 

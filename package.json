@@ -8,6 +8,7 @@
     "icons": "node scripts/make-icons.mjs",
     "build": "node scripts/make-icons.mjs && vite build",
     "install-ps": "bun install --cwd generator && node scripts/install-ps.mjs",
+    "package": "node scripts/package-release.mjs",
     "typecheck": "tsc --noEmit",
     "check": "ultracite check",
     "fix": "ultracite fix"
