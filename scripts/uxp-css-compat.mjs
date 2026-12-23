@@ -5,20 +5,88 @@ const UXP_FALLBACKS = `
 html, body, #app {
   height: 100%;
 }
-[data-slot="alert"],
-[data-slot="card-header"] {
-  display: flex;
-  flex-direction: column;
+html, :root {
+  font-size: 16px;
 }
-[data-slot="card"] > * + *,
-[data-slot="empty"] > * + *,
-[data-slot="empty-header"] > * + *,
-[data-slot="card-content"] > * + *,
-.flex.flex-col > * + * {
+button {
+  margin: 0;
+}
+input[aria-hidden="true"][type="checkbox"] {
+  position: absolute;
+  width: 1px;
+  height: 1px;
+  margin: 0;
+  padding: 0;
+  overflow: hidden;
+  opacity: 0;
+  border: 0;
+}
+[data-slot="field-group"] > * + * {
+  margin-top: 16px;
+}
+[data-slot="field"][data-orientation="horizontal"] > * + * {
+  margin-left: 8px;
+}
+[data-slot="field"][data-orientation="vertical"] > * + * {
   margin-top: 8px;
 }
-.flex:not(.flex-col) > * + * {
+[data-slot="label"],
+[data-slot="field-label"] {
+  line-height: 16px;
+}
+[data-slot="field"][data-orientation="horizontal"] {
+  min-height: 16px;
+  align-items: center;
+}
+[data-slot="switch"],
+[data-slot="switch"] svg,
+[data-slot="button"] {
+  cursor: pointer;
+}
+[data-slot="button"][data-variant="ghost"]:hover,
+[data-slot="button"][data-variant="outline"]:hover {
+  background-color: var(--uxp-host-widget-hover-background-color, var(--muted));
+  color: var(--uxp-host-widget-hover-text-color, var(--foreground));
+}
+[data-slot="button"][data-variant="destructive"] {
+  background-color: var(--destructive);
+  color: var(--foreground);
+}
+[data-slot="button"][data-variant="destructive"]:hover {
+  background-color: var(--destructive);
+  color: var(--foreground);
+}
+.clear-confirm [data-slot="button"] {
+  color: var(--foreground);
+}
+.clear-confirm {
+  display: flex;
+  width: 100%;
+}
+.clear-confirm > * {
+  flex: 1 1 0;
+  min-width: 0;
+}
+.clear-confirm > * + * {
   margin-left: 8px;
+}
+[data-slot="switch"] svg {
+  display: block;
+}
+[data-slot="switch"] .fill-input {
+  fill: var(--input);
+}
+[data-slot="switch"] .fill-primary {
+  fill: var(--primary);
+}
+[data-slot="switch"] .fill-primary-foreground {
+  fill: var(--primary-foreground);
+}
+[data-slot="switch"] .fill-background {
+  fill: var(--background);
+}
+.dark [data-slot="switch"] .dark\\:fill-foreground {
+  fill: var(--foreground);
 }
 `;
 
@@ -126,6 +194,15 @@ const flattenUnsupportedAtRules = function flattenUnsupportedAtRules() {
           if (rule.name === "property") {
             changed = true;
             rule.remove();
+            return;
+          }
+          if (rule.name === "media" && /hover\s*:\s*hover/u.test(rule.params)) {
+            changed = true;
+            if (rule.nodes) {
+              rule.replaceWith(rule.nodes);
+            } else {
+              rule.remove();
+            }
           }
         });
         return changed;
@@ -154,6 +231,14 @@ const rewriteValues = function rewriteValues() {
   return {
     postcssPlugin: "uxp-rewrite-values",
     Declaration(decl) {
+      if (
+        decl.prop === "gap" ||
+        decl.prop === "row-gap" ||
+        decl.prop === "column-gap"
+      ) {
+        decl.remove();
+        return;
+      }
       let value = convertColorFunctions(decl.value);
       value = firstColorMixArg(value);
       if (decl.prop === "font" && value === "inherit") {

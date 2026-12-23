@@ -23,10 +23,10 @@ export const manifest: UxpManifest = {
       label: {
         default: "UXP Toolkit Demo",
       },
-      minimumSize: { width: 240, height: 220 },
+      minimumSize: { width: 240, height: 192 },
       maximumSize: { width: 2000, height: 2000 },
-      preferredDockedSize: { width: 260, height: 280 },
-      preferredFloatingSize: { width: 320, height: 300 },
+      preferredDockedSize: { width: 260, height: 192 },
+      preferredFloatingSize: { width: 280, height: 192 },
       icons: [
         {
           width: 23,

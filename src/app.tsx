@@ -7,10 +7,10 @@ export const App = function App() {
         <RecordingSession.Fields>
           <RecordingSession.Switch />
           <RecordingSession.Times />
+          <RecordingSession.Size />
         </RecordingSession.Fields>
-        <div className="mt-3">
-          <RecordingSession.Export />
-        </div>
+        <RecordingSession.Clear />
+        <RecordingSession.Export />
       </RecordingSession.Provider>
     </div>
   );

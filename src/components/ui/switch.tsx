@@ -1,27 +1,77 @@
 import { Switch as SwitchPrimitive } from "@base-ui/react/switch";
 import { cn } from "cn";
+import { useState } from "react";
+
+const SWITCH_SIZES = {
+  default: { width: 28, height: 16, thumb: 12, pad: 2 },
+  sm: { width: 24, height: 16, thumb: 12, pad: 2 },
+} as const;
 
 const Switch = function Switch({
   className,
   size = "default",
+  checked,
+  defaultChecked,
+  onCheckedChange,
   ...props
 }: SwitchPrimitive.Root.Props & {
   size?: "sm" | "default";
 }) {
+  const metrics = SWITCH_SIZES[size];
+  const [uncontrolledChecked, setUncontrolledChecked] = useState(
+    Boolean(defaultChecked)
+  );
+  const isChecked = checked ?? uncontrolledChecked;
+  const thumbX = isChecked
+    ? metrics.width - metrics.pad - metrics.thumb
+    : metrics.pad;
+  const radius = metrics.height / 2;
+  const thumbRadius = metrics.thumb / 2;
+
   return (
     <SwitchPrimitive.Root
       data-slot="switch"
       data-size={size}
+      checked={checked}
+      defaultChecked={defaultChecked}
+      onCheckedChange={(nextChecked, eventDetails) => {
+        if (checked === undefined) {
+          setUncontrolledChecked(nextChecked);
+        }
+        onCheckedChange?.(nextChecked, eventDetails);
+      }}
       className={cn(
-        "peer group/switch focus-visible:border-ring focus-visible:ring-ring/30 aria-invalid:border-destructive aria-invalid:ring-destructive/20 dark:aria-invalid:border-destructive/50 dark:aria-invalid:ring-destructive/40 data-checked:bg-primary data-unchecked:bg-input dark:data-unchecked:bg-input/80 relative inline-flex shrink-0 items-center rounded-full border border-transparent transition-all outline-none group-has-[:focus-visible]/field-label:border-transparent group-has-[:focus-visible]/field-label:ring-0 after:absolute after:-inset-x-3 after:-inset-y-2 focus-visible:ring-2 aria-invalid:ring-2 data-disabled:cursor-not-allowed data-disabled:opacity-50 data-[size=default]:h-[16.6px] data-[size=default]:w-[28px] data-[size=sm]:h-[14px] data-[size=sm]:w-[24px]",
+        "peer group/switch focus-visible:ring-ring/30 relative flex shrink-0 cursor-pointer items-center border-0 bg-transparent p-0 outline-none focus-visible:ring-2 data-disabled:cursor-not-allowed data-disabled:opacity-50 data-[size=default]:h-[16px] data-[size=default]:w-[28px] data-[size=sm]:h-[16px] data-[size=sm]:w-[24px]",
         className
       )}
       {...props}
     >
-      <SwitchPrimitive.Thumb
-        data-slot="switch-thumb"
-        className="bg-background dark:data-checked:bg-primary-foreground dark:data-unchecked:bg-foreground pointer-events-none block rounded-full ring-0 transition-transform group-data-[size=default]/switch:size-3.5 group-data-[size=sm]/switch:size-3 group-data-[size=default]/switch:data-checked:translate-x-[calc(100%-2px)] group-data-[size=sm]/switch:data-checked:translate-x-[calc(100%-2px)] group-data-[size=default]/switch:data-unchecked:translate-x-0 group-data-[size=sm]/switch:data-unchecked:translate-x-0"
-      />
+      <svg
+        aria-hidden="true"
+        width={metrics.width}
+        height={metrics.height}
+        viewBox={`0 0 ${metrics.width} ${metrics.height}`}
+        className="block"
+      >
+        <rect
+          width={metrics.width}
+          height={metrics.height}
+          rx={radius}
+          ry={radius}
+          className={isChecked ? "fill-primary" : "fill-input"}
+        />
+        <circle
+          cx={thumbX + thumbRadius}
+          cy={metrics.pad + thumbRadius}
+          r={thumbRadius}
+          className={
+            isChecked
+              ? "fill-primary-foreground"
+              : "fill-background dark:fill-foreground"
+          }
+        />
+      </svg>
+      <SwitchPrimitive.Thumb data-slot="switch-thumb" className="hidden" />
     </SwitchPrimitive.Root>
   );
 };

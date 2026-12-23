@@ -9,28 +9,21 @@ import {
   FieldTitle,
 } from "@/components/ui/field";
 import { Switch } from "@/components/ui/switch";
-import { createTimerController, Timer } from "@/components/ui/timer";
-import type { TimerController, TimerStatus } from "@/components/ui/timer";
 
 interface RecordingSessionState {
-  canvasTime: string;
   duration: string;
   recording: boolean;
-  status: TimerStatus;
+  size: string;
 }
 
 interface RecordingSessionActions {
+  clearRecord: () => void;
   setRecording: (recording: boolean) => void;
-}
-
-interface RecordingSessionMeta {
-  controller: TimerController;
 }
 
 interface RecordingSessionContextValue {
   state: RecordingSessionState;
   actions: RecordingSessionActions;
-  meta: RecordingSessionMeta;
 }
 
 const RecordingSessionContext =
@@ -62,58 +55,43 @@ const RecordingSessionProvider = function RecordingSessionProvider({
 }: {
   children: ReactNode;
 }) {
-  const controller = useMemo(() => createTimerController(), []);
-  const [status, setStatus] = useState<TimerStatus>("idle");
-  const [canvasMs, setCanvasMs] = useState(0);
+  const [recording, setRecording] = useState(false);
+  const [durationMs, setDurationMs] = useState(0);
+  const [sizeBytes, setSizeBytes] = useState(0);
 
-  const setRecording = useCallback(
-    (recording: boolean) => {
-      const current = controller.getStatus() ?? status;
-
-      if (recording) {
-        if (current === "paused") {
-          controller.resume();
-        } else if (current === "idle") {
-          controller.start();
-        }
-        setStatus("running");
-        return;
-      }
-
-      if (current === "running") {
-        controller.pause();
-        setStatus("paused");
-      }
-    },
-    [controller, status]
-  );
+  const clearRecord = useCallback(() => {
+    setDurationMs(0);
+    setSizeBytes(0);
+  }, []);
 
   const value = useMemo(
     () => ({
       state: {
-        canvasTime: formatClock(canvasMs),
-        duration: formatClock(0),
-        recording: status === "running",
-        status,
+        duration: formatClock(durationMs),
+        recording,
+        size: formatSize(sizeBytes),
       },
       actions: {
+        clearRecord,
         setRecording,
       },
-      meta: { controller },
     }),
-    [canvasMs, controller, setRecording, status]
+    [clearRecord, durationMs, recording, sizeBytes]
   );
 
   return (
-    <RecordingSessionContext value={value}>
-      <Timer
-        controller={controller}
-        className="hidden"
-        onTick={(nextMs) => setCanvasMs(nextMs)}
-      />
-      {children}
-    </RecordingSessionContext>
+    <RecordingSessionContext value={value}>{children}</RecordingSessionContext>
   );
+};
+
+const formatSize = function formatSize(bytes: number) {
+  if (bytes < 1024) {
+    return `${bytes} B`;
+  }
+  if (bytes < 1024 * 1024) {
+    return `${(bytes / 1024).toFixed(1)} KB`;
+  }
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
 };
 
 const RecordingSwitch = function RecordingSwitch() {
@@ -138,30 +116,107 @@ const RecordingSwitch = function RecordingSwitch() {
 
 const RecordingTimes = function RecordingTimes() {
   const {
-    state: { canvasTime, duration },
+    state: { duration },
   } = useRecordingSession();
 
   return (
-    <>
-      <Field orientation="horizontal">
-        <FieldTitle className="flex-auto">Time in Canvas</FieldTitle>
-        <span className="text-muted-foreground text-xs/relaxed tabular-nums">
-          {canvasTime}
-        </span>
-      </Field>
-      <Field orientation="horizontal">
-        <FieldTitle className="flex-auto">Time-lapse Duration:</FieldTitle>
-        <span className="text-muted-foreground text-xs/relaxed tabular-nums">
-          {duration}
-        </span>
-      </Field>
-    </>
+    <Field orientation="horizontal">
+      <FieldTitle className="flex-auto">Time-lapse Duration:</FieldTitle>
+      <span className="text-muted-foreground text-xs leading-4 tabular-nums">
+        {duration}
+      </span>
+    </Field>
   );
+};
+
+const RecordingSize = function RecordingSize() {
+  const {
+    state: { size },
+  } = useRecordingSession();
+
+  return (
+    <Field orientation="horizontal">
+      <FieldTitle className="flex-auto">Time-lapse Size:</FieldTitle>
+      <span className="text-muted-foreground text-xs leading-4 tabular-nums">
+        {size}
+      </span>
+    </Field>
+  );
+};
+
+const RecordingClearIdle = function RecordingClearIdle({
+  onClick,
+}: {
+  onClick: () => void;
+}) {
+  return (
+    <Button
+      type="button"
+      size="lg"
+      variant="secondary"
+      className="mt-4 w-full"
+      onClick={onClick}
+    >
+      Delete record
+    </Button>
+  );
+};
+
+const RecordingClearConfirm = function RecordingClearConfirm({
+  onCancel,
+  onConfirm,
+}: {
+  onCancel: () => void;
+  onConfirm: () => void;
+}) {
+  return (
+    <div className="clear-confirm mt-4 flex w-full">
+      <Button
+        type="button"
+        size="lg"
+        variant="destructive"
+        className="min-w-0 flex-1"
+        onClick={onConfirm}
+      >
+        Confirm
+      </Button>
+      <Button
+        type="button"
+        size="lg"
+        variant="secondary"
+        className="min-w-0 flex-1"
+        onClick={onCancel}
+      >
+        Cancel
+      </Button>
+    </div>
+  );
+};
+
+const RecordingClear = function RecordingClear() {
+  const {
+    actions: { clearRecord },
+  } = useRecordingSession();
+  const [confirming, setConfirming] = useState(false);
+
+  if (confirming) {
+    return (
+      <RecordingClearConfirm
+        onCancel={() => setConfirming(false)}
+        onConfirm={() => {
+          clearRecord();
+          setConfirming(false);
+        }}
+      />
+    );
+  }
+
+  return <RecordingClearIdle onClick={() => setConfirming(true)} />;
 };
 
 const RecordingExport = function RecordingExport() {
   return (
-    <Button type="button" size="lg" className="w-full">
+    <Button type="button" size="lg" className="mt-2 w-full">
       Export video
     </Button>
   );
@@ -180,5 +235,7 @@ export const RecordingSession = {
   Fields: RecordingFields,
   Switch: RecordingSwitch,
   Times: RecordingTimes,
+  Size: RecordingSize,
+  Clear: RecordingClear,
   Export: RecordingExport,
 };

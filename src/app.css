@@ -49,6 +49,7 @@
 }
 
 :root {
+  font-size: 16px;
   --background: var(--uxp-host-background-color, #f0f0f0);
   --foreground: var(--uxp-host-text-color, #2c2c2c);
   --card: var(--uxp-host-background-color, #f0f0f0);
@@ -126,6 +127,19 @@
   #app {
     height: 100%;
   }
+  button {
+    margin: 0;
+  }
+  input[aria-hidden="true"][type="checkbox"] {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: 0;
+    padding: 0;
+    overflow: hidden;
+    opacity: 0;
+    border: 0;
+  }
   body {
     background-color: var(--uxp-host-background-color, var(--background));
     color: var(--uxp-host-text-color, var(--foreground));
@@ -138,6 +152,64 @@
   [data-slot="label"],
   [data-slot="field-label"] {
     color: var(--uxp-host-label-text-color, var(--foreground));
+    line-height: 16px;
+  }
+  [data-slot="field"][data-orientation="horizontal"] {
+    min-height: 16px;
+    align-items: center;
+  }
+  [data-slot="switch"],
+  [data-slot="switch"] svg,
+  [data-slot="button"] {
+    cursor: pointer;
+  }
+  [data-slot="button"][data-variant="ghost"]:hover,
+  [data-slot="button"][data-variant="outline"]:hover {
+    background-color: var(
+      --uxp-host-widget-hover-background-color,
+      var(--muted)
+    );
+    color: var(--uxp-host-widget-hover-text-color, var(--foreground));
+  }
+  [data-slot="button"][data-variant="destructive"] {
+    background-color: var(--destructive);
+    color: var(--foreground);
+  }
+  [data-slot="button"][data-variant="destructive"]:hover {
+    background-color: var(--destructive);
+    color: var(--foreground);
+  }
+  .clear-confirm [data-slot="button"] {
+    color: var(--foreground);
+  }
+  .clear-confirm {
+    display: flex;
+    width: 100%;
+  }
+  .clear-confirm > * {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .clear-confirm > * + * {
+    margin-left: 8px;
+  }
+  [data-slot="switch"] svg {
+    display: block;
+  }
+  [data-slot="switch"] .fill-input {
+    fill: var(--input);
+  }
+  [data-slot="switch"] .fill-primary {
+    fill: var(--primary);
+  }
+  [data-slot="switch"] .fill-primary-foreground {
+    fill: var(--primary-foreground);
+  }
+  [data-slot="switch"] .fill-background {
+    fill: var(--background);
+  }
+  .dark [data-slot="switch"] .dark\:fill-foreground {
+    fill: var(--foreground);
   }
   a {
     color: var(--uxp-host-link-text-color, var(--ring));
