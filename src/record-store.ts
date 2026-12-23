@@ -6,6 +6,8 @@ import uxpModule from "uxp";
 const FPS = 25;
 const ROOT_NAME = "UXPToolkitDemo";
 
+type RecordQuality = "high" | "low" | "medium";
+
 interface ActiveRecord {
   count: number;
   exporting: boolean;
@@ -14,6 +16,12 @@ interface ActiveRecord {
   recording: boolean;
   sizeBytes: number;
 }
+
+const isRecordQuality = function isRecordQuality(
+  value: unknown
+): value is RecordQuality {
+  return value === "high" || value === "low" || value === "medium";
+};
 
 interface CommandResult {
   error?: string;
@@ -137,6 +145,23 @@ const pendingPath = function pendingPath() {
   return joinPath(rootPath(), "pending-recording.json");
 };
 
+const qualityPath = function qualityPath() {
+  return joinPath(rootPath(), "quality.json");
+};
+
+const readQuality = async function readQuality(): Promise<RecordQuality> {
+  if (!canUseDisk()) {
+    return "medium";
+  }
+  const stored = await readJson<{ quality?: unknown }>(qualityPath(), {});
+  return isRecordQuality(stored.quality) ? stored.quality : "medium";
+};
+
+const setQuality = async function setQuality(quality: RecordQuality) {
+  await writeJson(qualityPath(), { quality });
+  return quality;
+};
+
 const readPendingRecording = function readPendingRecording() {
   return readJson<{ id: string | null; recording: boolean } | null>(
     pendingPath(),
@@ -200,7 +225,9 @@ export {
   readActive,
   readCommandResult,
   readPendingRecording,
+  readQuality,
   requestCommand,
+  setQuality,
   setRecording,
 };
-export type { ActiveRecord };
+export type { ActiveRecord, RecordQuality };

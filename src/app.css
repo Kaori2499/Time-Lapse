@@ -193,6 +193,17 @@
   .clear-confirm > * + * {
     margin-left: 8px;
   }
+  .quality-options {
+    display: flex;
+    width: 100%;
+  }
+  .quality-options > * {
+    flex: 1 1 0;
+    min-width: 0;
+  }
+  .quality-options > * + * {
+    margin-left: 8px;
+  }
   [data-slot="switch"] svg {
     display: block;
   }

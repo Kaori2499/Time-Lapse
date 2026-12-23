@@ -8,14 +8,15 @@
 
   const PLUGIN = "UXPToolkitDemo";
   const FPS = 25;
-  const QUALITY = 70;
-  const MAX_DIMENSION = 1920;
+  const QUALITY_VALUES = { high: 90, low: 20, medium: 70 };
+  const MAX_DIMENSION = 1280;
   const ROOT = path.join(getAppData(), "UXPToolkitDemo");
   const RECORDS = path.join(ROOT, "records");
   const ACTIVE = path.join(ROOT, "active.json");
   const COMMAND = path.join(ROOT, "command.json");
   const RESULT = path.join(ROOT, "command-result.json");
   const PENDING = path.join(ROOT, "pending-recording.json");
+  const QUALITY_FILE = path.join(ROOT, "quality.json");
   const FFMPEG = path.join(ROOT, "ffmpeg", "ffmpeg.exe");
 
   let generator = null;
@@ -71,6 +72,17 @@
 
   function pad(value) {
     return String(value).padStart(6, "0");
+  }
+
+  function readQuality() {
+    const stored = readJson(QUALITY_FILE, { quality: "medium" });
+    return QUALITY_VALUES[stored.quality] || QUALITY_VALUES.medium;
+  }
+
+  function filesEqual(leftPath, rightPath) {
+    const left = fs.readFileSync(leftPath);
+    const right = fs.readFileSync(rightPath);
+    return left.equals(right);
   }
 
   function mintRecordId() {
@@ -171,8 +183,18 @@
     await savePixmap(pixmap, filePath, {
       extract: { height: pixmap.height, width: pixmap.width, x: 0, y: 0 },
       padding: { bottom: 0, left: 0, right: 0, top: 0 },
-      quality: QUALITY,
+      quality: readQuality(),
     });
+    if (frames.length === 0) {
+      return;
+    }
+    const previousPath = path.join(
+      recordDir(recordId),
+      `${pad(frames.length)}.jpg`
+    );
+    if (fs.existsSync(previousPath) && filesEqual(previousPath, filePath)) {
+      fs.rmSync(filePath, { force: true });
+    }
   }
 
   async function runCapture(documentId, recordId) {

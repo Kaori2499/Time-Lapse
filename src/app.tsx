@@ -8,6 +8,7 @@ export const App = function App() {
           <RecordingSession.Switch />
           <RecordingSession.Times />
           <RecordingSession.Size />
+          {/* <RecordingSession.Quality /> */}
         </RecordingSession.Fields>
         <RecordingSession.Clear />
         <RecordingSession.Export />

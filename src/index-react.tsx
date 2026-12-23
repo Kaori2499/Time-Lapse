@@ -1,5 +1,6 @@
 import "./polyfills";
 import "./host-theme";
+import "./i18n";
 import "@bubblydoo/uxp-polyfills";
 import "@bubblydoo/vite-uxp-plugin/runtime";
 import * as React from "react";

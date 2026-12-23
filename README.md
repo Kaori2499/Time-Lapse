@@ -1,6 +1,6 @@
-# UXP Toolkit Demo
+# Time-lapse
 
-Minimal Photoshop UXP panel built with [bubblydoo/uxp-toolkit](https://github.com/bubblydoo/uxp-toolkit).
+Photoshop UXP panel for per-canvas time-lapse recording, built with [bubblydoo/uxp-toolkit](https://github.com/bubblydoo/uxp-toolkit). The panel follows the Photoshop UI language.
 
 ## What it does
 

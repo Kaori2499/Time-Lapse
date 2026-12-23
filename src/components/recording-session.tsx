@@ -17,6 +17,7 @@ import {
   FieldTitle,
 } from "@/components/ui/field";
 import { Switch } from "@/components/ui/switch";
+import { t } from "@/i18n";
 import {
   canUseDisk,
   durationFromCount,
@@ -24,12 +25,16 @@ import {
   readActive,
   readCommandResult,
   readPendingRecording,
+  readQuality,
   requestCommand,
+  setQuality as writeQuality,
   setRecording as writeRecording,
 } from "@/record-store";
+import type { RecordQuality } from "@/record-store";
 
 interface RecordingSessionState {
   duration: string;
+  quality: RecordQuality;
   recording: boolean;
   size: string;
 }
@@ -37,6 +42,7 @@ interface RecordingSessionState {
 interface RecordingSessionActions {
   clearRecord: () => void;
   exportRecord: () => void;
+  setQuality: (quality: RecordQuality) => void;
   setRecording: (recording: boolean) => void;
 }
 
@@ -77,8 +83,12 @@ const RecordingSessionProvider = function RecordingSessionProvider({
   const [recording, setRecording] = useState(false);
   const [durationMs, setDurationMs] = useState(0);
   const [sizeBytes, setSizeBytes] = useState(0);
+  const [quality, setQuality] = useState<RecordQuality>("medium");
   const intendedRecording = useRef<boolean | null>(null);
+  const intendedQuality = useRef<RecordQuality | null>(null);
   const lastActiveId = useRef<string | null>(null);
+  const clearing = useRef(false);
+  const clearStarted = useRef(0);
 
   const applyActive = useCallback(
     (
@@ -101,6 +111,7 @@ const RecordingSessionProvider = function RecordingSessionProvider({
     const poll = async () => {
       const active = await readActive();
       const pending = await readPendingRecording();
+      const storedQuality = await readQuality();
       const pendingMatches =
         pending &&
         typeof pending.recording === "boolean" &&
@@ -117,12 +128,30 @@ const RecordingSessionProvider = function RecordingSessionProvider({
       ) {
         intendedRecording.current = null;
       }
-      if (!cancelled) {
-        applyActive(
-          active,
-          pendingMatches ? pending.recording : intendedRecording.current
-        );
+      if (
+        intendedQuality.current !== null &&
+        storedQuality === intendedQuality.current
+      ) {
+        intendedQuality.current = null;
       }
+      if (cancelled) {
+        return;
+      }
+      setQuality(intendedQuality.current ?? storedQuality);
+      const pendingRecording = pendingMatches
+        ? pending.recording
+        : intendedRecording.current;
+      if (clearing.current) {
+        const cleared = active.count === 0 && active.sizeBytes === 0;
+        const timedOut = Date.now() - clearStarted.current > 5000;
+        if (cleared || timedOut) {
+          clearing.current = false;
+        } else {
+          applyActive({ ...active, count: 0, sizeBytes: 0 }, pendingRecording);
+          return;
+        }
+      }
+      applyActive(active, pendingRecording);
     };
 
     void poll();
@@ -136,6 +165,15 @@ const RecordingSessionProvider = function RecordingSessionProvider({
     };
   }, [applyActive]);
 
+  const updateQuality = useCallback((next: RecordQuality) => {
+    intendedQuality.current = next;
+    setQuality(next);
+    if (!canUseDisk()) {
+      return;
+    }
+    void writeQuality(next);
+  }, []);
+
   const updateRecording = useCallback((next: boolean) => {
     intendedRecording.current = next;
     setRecording(next);
@@ -146,6 +184,8 @@ const RecordingSessionProvider = function RecordingSessionProvider({
   }, []);
 
   const clearRecord = useCallback(() => {
+    clearing.current = true;
+    clearStarted.current = Date.now();
     setDurationMs(0);
     setSizeBytes(0);
     if (!canUseDisk()) {
@@ -189,12 +229,14 @@ const RecordingSessionProvider = function RecordingSessionProvider({
     () => ({
       state: {
         duration: formatClock(durationMs),
+        quality,
         recording,
         size: formatSize(sizeBytes),
       },
       actions: {
         clearRecord,
         exportRecord,
+        setQuality: updateQuality,
         setRecording: updateRecording,
       },
     }),
@@ -202,8 +244,10 @@ const RecordingSessionProvider = function RecordingSessionProvider({
       clearRecord,
       durationMs,
       exportRecord,
+      quality,
       recording,
       sizeBytes,
+      updateQuality,
       updateRecording,
     ]
   );
@@ -232,7 +276,7 @@ const RecordingSwitch = function RecordingSwitch() {
   return (
     <Field orientation="horizontal">
       <FieldLabel htmlFor="timelapse-recording" className="flex-auto">
-        Time-lapse Recording
+        {t("recording")}
       </FieldLabel>
       <Switch
         id="timelapse-recording"
@@ -254,7 +298,7 @@ const RecordingTimes = function RecordingTimes() {
 
   return (
     <Field orientation="horizontal">
-      <FieldTitle className="flex-auto">Time-lapse Duration:</FieldTitle>
+      <FieldTitle className="flex-auto">{t("duration")}</FieldTitle>
       <span className="text-muted-foreground text-xs leading-4 tabular-nums">
         {duration}
       </span>
@@ -269,10 +313,50 @@ const RecordingSize = function RecordingSize() {
 
   return (
     <Field orientation="horizontal">
-      <FieldTitle className="flex-auto">Time-lapse Size:</FieldTitle>
+      <FieldTitle className="flex-auto">{t("size")}</FieldTitle>
       <span className="text-muted-foreground text-xs leading-4 tabular-nums">
         {size}
       </span>
+    </Field>
+  );
+};
+
+const RecordingQualityOption = function RecordingQualityOption({
+  label,
+  value,
+}: {
+  label: string;
+  value: RecordQuality;
+}) {
+  const {
+    state: { quality },
+    actions: { setQuality },
+  } = useRecordingSession();
+  const selected = quality === value;
+
+  return (
+    <Button
+      type="button"
+      size="lg"
+      variant={selected ? "default" : "secondary"}
+      className="min-w-0 flex-1"
+      aria-pressed={selected}
+      onClick={() => setQuality(value)}
+    >
+      {label}
+    </Button>
+  );
+};
+
+const RecordingQuality = function RecordingQuality() {
+  return (
+    <Field orientation="vertical">
+      <FieldTitle>{t("quality")}</FieldTitle>
+      <div className="quality-options mt-1 flex w-full">
+        <RecordingQualityOption label={t("low")} value="low" />
+        <RecordingQualityOption label={t("medium")} value="medium" />
+        <RecordingQualityOption label={t("high")} value="high" />
+      </div>
     </Field>
   );
 };
@@ -290,7 +374,7 @@ const RecordingClearIdle = function RecordingClearIdle({
       className="mt-4 w-full"
       onClick={onClick}
     >
-      Delete record
+      {t("deleteRecord")}
     </Button>
   );
 };
@@ -311,7 +395,7 @@ const RecordingClearConfirm = function RecordingClearConfirm({
         className="min-w-0 flex-1"
         onClick={onConfirm}
       >
-        Confirm
+        {t("confirm")}
       </Button>
       <Button
         type="button"
@@ -320,7 +404,7 @@ const RecordingClearConfirm = function RecordingClearConfirm({
         className="min-w-0 flex-1"
         onClick={onCancel}
       >
-        Cancel
+        {t("cancel")}
       </Button>
     </div>
   );
@@ -359,7 +443,7 @@ const RecordingExport = function RecordingExport() {
       className="mt-2 w-full"
       onClick={exportRecord}
     >
-      Export video
+      {t("exportVideo")}
     </Button>
   );
 };
@@ -378,6 +462,7 @@ export const RecordingSession = {
   Switch: RecordingSwitch,
   Times: RecordingTimes,
   Size: RecordingSize,
+  Quality: RecordingQuality,
   Clear: RecordingClear,
   Export: RecordingExport,
 };
