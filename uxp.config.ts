@@ -49,6 +49,13 @@ export const manifest: UxpManifest = {
     enableAlerts: true,
     CSSNextSupport: true,
   },
+  requiredPermissions: {
+    launchProcess: {
+      extensions: [".mp4", ""],
+      schemes: ["file"],
+    },
+    localFileSystem: "fullAccess",
+  },
   icons: [
     {
       width: 48,

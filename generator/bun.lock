@@ -1,0 +1,18 @@
+{
+  "lockfileVersion": 1,
+  "configVersion": 1,
+  "workspaces": {
+    "": {
+      "name": "uxp-toolkit-demo-generator",
+      "dependencies": {
+        "jpeg-encoder-wasm": "^0.1.2",
+        "jpeg-js": "^0.4.4",
+      },
+    },
+  },
+  "packages": {
+    "jpeg-encoder-wasm": ["jpeg-encoder-wasm@0.1.2", "", {}, "sha512-nntv/vRgkSXjQLSq/6doJwz6owtA0fT3ycua6YX8ME0/frsAJlPk3lp9gCQASuEJDnVMPpgc+MLydl2ODZdfSQ=="],
+
+    "jpeg-js": ["jpeg-js@0.4.4", "", {}, "sha512-WZzeDOEtTOBK4Mdsar0IqEU5sMr3vSV2RqkAIzUEV2BHnUfKGyswWFPFwK5EeDo93K3FohSHbLAjj0s1Wzd+dg=="],
+  }
+}

@@ -13,6 +13,15 @@ const { join } = path;
 
 const root = join(import.meta.dirname, "..");
 const dist = join(root, "dist");
+const generatorSrc = join(root, "generator");
+const photoshopRoot =
+  process.env.PHOTOSHOP_PATH || "D:\\Photoshop\\Adobe Photoshop 2026";
+const generatorDir = join(
+  photoshopRoot,
+  "Plug-ins",
+  "Generator",
+  "com.fknow.uxptoolkitdemo.generator"
+);
 const manifest = JSON.parse(readFileSync(join(dist, "manifest.json"), "utf-8"));
 const pluginId = manifest.id;
 const { version } = manifest;
@@ -78,5 +87,27 @@ writeFileSync(
   JSON.stringify({ developer: true }, null, 2)
 );
 
+if (!existsSync(join(generatorSrc, "src", "index.js"))) {
+  throw new Error("Generator sources are missing");
+}
+if (!existsSync(join(generatorSrc, "node_modules"))) {
+  throw new Error(
+    "Install generator dependencies first: bun install --cwd generator"
+  );
+}
+
+mkdirSync(join(photoshopRoot, "Plug-ins", "Generator"), { recursive: true });
+rmSync(generatorDir, { recursive: true, force: true });
+cpSync(generatorSrc, generatorDir, { recursive: true });
+
+const ffmpegSrc = join(generatorDir, "ffmpeg", "ffmpeg.exe");
+const ffmpegDestDir = join(appData, "UXPToolkitDemo", "ffmpeg");
+if (existsSync(ffmpegSrc)) {
+  mkdirSync(ffmpegDestDir, { recursive: true });
+  cpSync(ffmpegSrc, join(ffmpegDestDir, "ffmpeg.exe"));
+  rmSync(join(generatorDir, "ffmpeg"), { recursive: true, force: true });
+}
+
 console.log("Installed plugin to", pluginDir);
+console.log("Installed generator to", generatorDir);
 console.log("Updated", infoFile);

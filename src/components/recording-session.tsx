@@ -1,4 +1,12 @@
-import { createContext, use, useCallback, useMemo, useState } from "react";
+import {
+  createContext,
+  use,
+  useCallback,
+  useEffect,
+  useMemo,
+  useRef,
+  useState,
+} from "react";
 import type { ReactNode } from "react";
 
 import { Button } from "@/components/ui/button";
@@ -9,6 +17,16 @@ import {
   FieldTitle,
 } from "@/components/ui/field";
 import { Switch } from "@/components/ui/switch";
+import {
+  canUseDisk,
+  durationFromCount,
+  openPath,
+  readActive,
+  readCommandResult,
+  readPendingRecording,
+  requestCommand,
+  setRecording as writeRecording,
+} from "@/record-store";
 
 interface RecordingSessionState {
   duration: string;
@@ -18,6 +36,7 @@ interface RecordingSessionState {
 
 interface RecordingSessionActions {
   clearRecord: () => void;
+  exportRecord: () => void;
   setRecording: (recording: boolean) => void;
 }
 
@@ -58,10 +77,112 @@ const RecordingSessionProvider = function RecordingSessionProvider({
   const [recording, setRecording] = useState(false);
   const [durationMs, setDurationMs] = useState(0);
   const [sizeBytes, setSizeBytes] = useState(0);
+  const intendedRecording = useRef<boolean | null>(null);
+  const lastActiveId = useRef<string | null>(null);
+
+  const applyActive = useCallback(
+    (
+      active: { count: number; recording: boolean; sizeBytes: number },
+      pendingRecording: boolean | null
+    ) => {
+      setRecording(pendingRecording ?? active.recording);
+      setDurationMs(durationFromCount(active.count));
+      setSizeBytes(active.sizeBytes);
+    },
+    []
+  );
+
+  useEffect(() => {
+    if (!canUseDisk()) {
+      return;
+    }
+
+    let cancelled = false;
+    const poll = async () => {
+      const active = await readActive();
+      const pending = await readPendingRecording();
+      const pendingMatches =
+        pending &&
+        typeof pending.recording === "boolean" &&
+        (pending.id === null || pending.id === active.id);
+      if (lastActiveId.current !== active.id && !pendingMatches) {
+        intendedRecording.current = null;
+      }
+      lastActiveId.current = active.id;
+      if (
+        intendedRecording.current !== null &&
+        active.id &&
+        active.recording === intendedRecording.current &&
+        !pendingMatches
+      ) {
+        intendedRecording.current = null;
+      }
+      if (!cancelled) {
+        applyActive(
+          active,
+          pendingMatches ? pending.recording : intendedRecording.current
+        );
+      }
+    };
+
+    void poll();
+    const timer = window.setInterval(() => {
+      void poll();
+    }, 400);
+
+    return () => {
+      cancelled = true;
+      window.clearInterval(timer);
+    };
+  }, [applyActive]);
+
+  const updateRecording = useCallback((next: boolean) => {
+    intendedRecording.current = next;
+    setRecording(next);
+    if (!canUseDisk()) {
+      return;
+    }
+    void writeRecording(next);
+  }, []);
 
   const clearRecord = useCallback(() => {
     setDurationMs(0);
     setSizeBytes(0);
+    if (!canUseDisk()) {
+      return;
+    }
+    void requestCommand("delete");
+  }, []);
+
+  const exportRecord = useCallback(() => {
+    if (!canUseDisk()) {
+      return;
+    }
+    const exportAndOpen = async () => {
+      const nonce = await requestCommand("export");
+      if (nonce === null) {
+        return;
+      }
+      const started = Date.now();
+      const check = async () => {
+        const result = await readCommandResult();
+        if (!result || result.nonce !== nonce) {
+          if (Date.now() - started < 60_000) {
+            window.setTimeout(() => {
+              void check();
+            }, 400);
+          }
+          return;
+        }
+        if (result.ok && result.exportPath) {
+          await openPath(result.exportPath);
+        }
+      };
+      window.setTimeout(() => {
+        void check();
+      }, 400);
+    };
+    void exportAndOpen();
   }, []);
 
   const value = useMemo(
@@ -73,10 +194,18 @@ const RecordingSessionProvider = function RecordingSessionProvider({
       },
       actions: {
         clearRecord,
-        setRecording,
+        exportRecord,
+        setRecording: updateRecording,
       },
     }),
-    [clearRecord, durationMs, recording, sizeBytes]
+    [
+      clearRecord,
+      durationMs,
+      exportRecord,
+      recording,
+      sizeBytes,
+      updateRecording,
+    ]
   );
 
   return (
@@ -108,7 +237,11 @@ const RecordingSwitch = function RecordingSwitch() {
       <Switch
         id="timelapse-recording"
         checked={recording}
-        onCheckedChange={setRecording}
+        onCheckedChange={(nextChecked) => {
+          if (typeof nextChecked === "boolean") {
+            setRecording(nextChecked);
+          }
+        }}
       />
     </Field>
   );
@@ -215,8 +348,17 @@ const RecordingClear = function RecordingClear() {
 };
 
 const RecordingExport = function RecordingExport() {
+  const {
+    actions: { exportRecord },
+  } = useRecordingSession();
+
   return (
-    <Button type="button" size="lg" className="mt-2 w-full">
+    <Button
+      type="button"
+      size="lg"
+      className="mt-2 w-full"
+      onClick={exportRecord}
+    >
       Export video
     </Button>
   );

@@ -1,0 +1,10 @@
+{
+  "name": "uxp-toolkit-demo-generator",
+  "version": "1.0.0",
+  "main": "src/index.js",
+  "dependencies": {
+    "jpeg-encoder-wasm": "^0.1.2",
+    "jpeg-js": "^0.4.4"
+  },
+  "generator-core-version": "1 - 4.1"
+}
