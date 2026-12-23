@@ -1,0 +1,56 @@
+{
+  "name": "uxp-toolkit-demo",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite build --watch --mode development",
+    "icons": "node scripts/make-icons.mjs",
+    "build": "node scripts/make-icons.mjs && vite build",
+    "install-ps": "node scripts/install-ps.mjs",
+    "typecheck": "tsc --noEmit",
+    "check": "ultracite check",
+    "fix": "ultracite fix"
+  },
+  "dependencies": {
+    "@base-ui/react": "^1.10.0",
+    "@bubblydoo/uxp-polyfills": "^0.0.6",
+    "@bubblydoo/uxp-toolkit": "^0.0.22",
+    "@bubblydoo/uxp-toolkit-react": "^0.0.23",
+    "@fontsource-variable/geist": "^5.3.1",
+    "@tailwindcss/vite": "^4.3.5",
+    "@ui-sdk/core": "0.1.0-beta.26",
+    "@ui-sdk/react": "0.1.0-beta.26",
+    "class-variance-authority": "^0.7.1",
+    "cn": "^0.5.2",
+    "lucide-react": "^1.96.0",
+    "react": "^19.1.0",
+    "react-dom": "^19.1.0",
+    "shadcn": "^4.24.1",
+    "tailwindcss": "^4.3.5",
+    "tw-animate-css": "^1.5.0",
+    "zod": "^4.3.6"
+  },
+  "devDependencies": {
+    "@adobe-uxp-types/photoshop": "^0.1.8",
+    "@adobe-uxp-types/uxp": "^0.1.4",
+    "@bubblydoo/uxp-cli": "^0.0.14",
+    "@bubblydoo/vite-uxp-plugin": "^0.0.8",
+    "@types/node": "^26.6.12",
+    "@types/react": "^19.1.6",
+    "@types/react-dom": "^19.1.6",
+    "@vitejs/plugin-react": "^4.5.1",
+    "culori": "^4.0.2",
+    "oxfmt": "^0.82.0",
+    "oxlint": "^1.98.0",
+    "postcss": "^8.5.35",
+    "typescript": "^5.8.3",
+    "ultracite": "8.4.1",
+    "vite": "^6.3.5"
+  },
+  "packageManager": "bun@1.3.14",
+  "trustedDependencies": [
+    "esbuild",
+    "@adobe-fixed-uxp/uxp-devtools-helper"
+  ]
+}

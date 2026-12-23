@@ -1,0 +1,26 @@
+{
+  "compilerOptions": {
+    "target": "ES2020",
+    "module": "ESNext",
+    "moduleResolution": "bundler",
+    "jsx": "react-jsx",
+    "strict": true,
+    "skipLibCheck": true,
+    "esModuleInterop": true,
+    "resolveJsonModule": true,
+    "isolatedModules": true,
+    "noEmit": true,
+    "baseUrl": ".",
+    "paths": {
+      "@/*": ["./src/*"]
+    },
+    "types": [
+      "@adobe-uxp-types/photoshop/with-protocol",
+      "@adobe-uxp-types/uxp/with-protocol",
+      "react",
+      "react-dom",
+      "node"
+    ]
+  },
+  "include": ["src", "uxp.config.ts", "vite.config.ts"]
+}

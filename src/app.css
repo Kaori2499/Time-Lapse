@@ -1,0 +1,148 @@
+@import "tailwindcss";
+@import "tw-animate-css";
+@import "shadcn/tailwind.css";
+@import "@fontsource-variable/geist";
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --font-heading: var(--font-sans);
+  --font-sans: "Geist Variable", sans-serif;
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-foreground: var(--foreground);
+  --color-background: var(--background);
+  --radius-sm: calc(var(--radius) * 0.6);
+  --radius-md: calc(var(--radius) * 0.8);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) * 1.4);
+  --radius-2xl: calc(var(--radius) * 1.8);
+  --radius-3xl: calc(var(--radius) * 2.2);
+  --radius-4xl: calc(var(--radius) * 2.6);
+}
+
+:root {
+  --background: var(--uxp-host-background-color, #f0f0f0);
+  --foreground: var(--uxp-host-text-color, #2c2c2c);
+  --card: var(--uxp-host-background-color, #f0f0f0);
+  --card-foreground: var(--uxp-host-text-color, #2c2c2c);
+  --popover: var(--uxp-host-background-color, #f0f0f0);
+  --popover-foreground: var(--uxp-host-text-color, #2c2c2c);
+  --primary: var(--uxp-host-text-color, #2c2c2c);
+  --primary-foreground: var(--uxp-host-background-color, #f0f0f0);
+  --secondary: var(--uxp-host-widget-hover-background-color, #e1e1e1);
+  --secondary-foreground: var(--uxp-host-widget-hover-text-color, #2c2c2c);
+  --muted: var(--uxp-host-widget-hover-background-color, #e1e1e1);
+  --muted-foreground: var(--uxp-host-text-color-secondary, #6e6e6e);
+  --accent: var(--uxp-host-widget-hover-background-color, #e1e1e1);
+  --accent-foreground: var(--uxp-host-widget-hover-text-color, #2c2c2c);
+  --destructive: #d7373f;
+  --border: var(--uxp-host-border-color, #c8c8c8);
+  --input: var(--uxp-host-border-color, #c8c8c8);
+  --ring: var(--uxp-host-link-text-color, #1473e6);
+  --chart-1: var(--uxp-host-text-color-secondary, #6e6e6e);
+  --chart-2: var(--uxp-host-text-color, #2c2c2c);
+  --chart-3: var(--uxp-host-border-color, #c8c8c8);
+  --chart-4: var(--uxp-host-widget-hover-background-color, #e1e1e1);
+  --chart-5: var(--uxp-host-background-color, #f0f0f0);
+  --radius: 0.625rem;
+  --sidebar: var(--uxp-host-background-color, #f0f0f0);
+  --sidebar-foreground: var(--uxp-host-text-color, #2c2c2c);
+  --sidebar-primary: var(--uxp-host-text-color, #2c2c2c);
+  --sidebar-primary-foreground: var(--uxp-host-background-color, #f0f0f0);
+  --sidebar-accent: var(--uxp-host-widget-hover-background-color, #e1e1e1);
+  --sidebar-accent-foreground: var(--uxp-host-widget-hover-text-color, #2c2c2c);
+  --sidebar-border: var(--uxp-host-border-color, #c8c8c8);
+  --sidebar-ring: var(--uxp-host-link-text-color, #1473e6);
+}
+
+.dark {
+  --background: var(--uxp-host-background-color, #323232);
+  --foreground: var(--uxp-host-text-color, #f5f5f5);
+  --card: var(--uxp-host-background-color, #323232);
+  --card-foreground: var(--uxp-host-text-color, #f5f5f5);
+  --popover: var(--uxp-host-background-color, #323232);
+  --popover-foreground: var(--uxp-host-text-color, #f5f5f5);
+  --primary: var(--uxp-host-text-color, #f5f5f5);
+  --primary-foreground: var(--uxp-host-background-color, #323232);
+  --secondary: var(--uxp-host-widget-hover-background-color, #4b4b4b);
+  --secondary-foreground: var(--uxp-host-widget-hover-text-color, #ffffff);
+  --muted: var(--uxp-host-widget-hover-background-color, #4b4b4b);
+  --muted-foreground: var(--uxp-host-text-color-secondary, #b3b3b3);
+  --accent: var(--uxp-host-widget-hover-background-color, #4b4b4b);
+  --accent-foreground: var(--uxp-host-widget-hover-text-color, #ffffff);
+  --destructive: #f75c63;
+  --border: var(--uxp-host-border-color, #4a4a4a);
+  --input: var(--uxp-host-border-color, #4a4a4a);
+  --ring: var(--uxp-host-link-text-color, #4ea3ff);
+  --chart-1: var(--uxp-host-text-color-secondary, #b3b3b3);
+  --chart-2: var(--uxp-host-text-color, #f5f5f5);
+  --chart-3: var(--uxp-host-border-color, #4a4a4a);
+  --chart-4: var(--uxp-host-widget-hover-background-color, #4b4b4b);
+  --chart-5: var(--uxp-host-background-color, #323232);
+  --sidebar: var(--uxp-host-background-color, #323232);
+  --sidebar-foreground: var(--uxp-host-text-color, #f5f5f5);
+  --sidebar-primary: var(--uxp-host-text-color, #f5f5f5);
+  --sidebar-primary-foreground: var(--uxp-host-background-color, #323232);
+  --sidebar-accent: var(--uxp-host-widget-hover-background-color, #4b4b4b);
+  --sidebar-accent-foreground: var(--uxp-host-widget-hover-text-color, #ffffff);
+  --sidebar-border: var(--uxp-host-border-color, #4a4a4a);
+  --sidebar-ring: var(--uxp-host-link-text-color, #4ea3ff);
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+  html,
+  body,
+  #app {
+    height: 100%;
+  }
+  body {
+    background-color: var(--uxp-host-background-color, var(--background));
+    color: var(--uxp-host-text-color, var(--foreground));
+    border-color: var(--uxp-host-border-color, var(--border));
+    font-size: var(--uxp-host-font-size, 12px);
+  }
+  html {
+    @apply font-sans;
+  }
+  [data-slot="label"],
+  [data-slot="field-label"] {
+    color: var(--uxp-host-label-text-color, var(--foreground));
+  }
+  a {
+    color: var(--uxp-host-link-text-color, var(--ring));
+  }
+  a:hover {
+    color: var(--uxp-host-link-hover-text-color, var(--ring));
+  }
+}
