@@ -21,6 +21,7 @@ const { version } = JSON.parse(
 );
 const folderName = `Time-lapse-${version}`;
 const stage = join(releaseRoot, folderName);
+const filesDir = join(stage, "files");
 const zipPath = join(releaseRoot, `${folderName}.zip`);
 
 const run = function run(command, args, cwd = root) {
@@ -86,29 +87,32 @@ if (!existsSync(join(dist, "manifest.json"))) {
 }
 
 rmSync(releaseRoot, { recursive: true, force: true });
-mkdirSync(stage, { recursive: true });
+mkdirSync(filesDir, { recursive: true });
 
-copyPlugin(join(stage, "plugin"));
-mkdirSync(join(stage, "generator"), { recursive: true });
+copyPlugin(join(filesDir, "plugin"));
+mkdirSync(join(filesDir, "generator"), { recursive: true });
 cpSync(
   join(generatorSrc, "package.json"),
-  join(stage, "generator", "package.json")
+  join(filesDir, "generator", "package.json")
 );
-cpSync(join(generatorSrc, "src"), join(stage, "generator", "src"), {
+cpSync(join(generatorSrc, "src"), join(filesDir, "generator", "src"), {
   recursive: true,
 });
 cpSync(
   join(generatorSrc, "node_modules"),
-  join(stage, "generator", "node_modules"),
+  join(filesDir, "generator", "node_modules"),
   { recursive: true }
 );
-mkdirSync(join(stage, "ffmpeg"), { recursive: true });
+mkdirSync(join(filesDir, "ffmpeg"), { recursive: true });
 cpSync(
   join(generatorSrc, "ffmpeg", "ffmpeg.exe"),
-  join(stage, "ffmpeg", "ffmpeg.exe")
+  join(filesDir, "ffmpeg", "ffmpeg.exe")
 );
-cpSync(join(root, "scripts", "install.ps1"), join(stage, "install.ps1"));
-cpSync(join(root, "scripts", "Install.bat"), join(stage, "Install.bat"));
+cpSync(join(root, "scripts", "install.ps1"), join(filesDir, "install.ps1"));
+cpSync(
+  join(root, "scripts", "安装 Install.bat"),
+  join(stage, "安装 Install.bat")
+);
 cpSync(join(root, "README.md"), join(stage, "README.md"));
 
 if (existsSync(zipPath)) {
@@ -128,6 +132,6 @@ if (zip.status !== 0) {
   throw new Error("Failed to create the release zip");
 }
 
-const packaged = readdirSync(join(stage, "plugin"));
-console.log("Packaged plugin files:", packaged.join(", "));
+const packaged = readdirSync(stage);
+console.log("Packaged top-level files:", packaged.join(", "));
 console.log("Wrote", zipPath);

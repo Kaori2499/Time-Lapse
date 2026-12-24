@@ -1,4 +1,20 @@
-$ErrorActionPreference = "Stop"
+﻿$ErrorActionPreference = "Stop"
+[Console]::OutputEncoding = [System.Text.Encoding]::UTF8
+
+$utf8 = New-Object System.Text.UTF8Encoding $false
+
+function Read-JsonFile {
+  param([string]$Path)
+  return [System.IO.File]::ReadAllText($Path, $utf8) | ConvertFrom-Json
+}
+
+function Write-JsonFile {
+  param(
+    [string]$Path,
+    [string]$Text
+  )
+  [System.IO.File]::WriteAllText($Path, $Text, $utf8)
+}
 
 $root = Split-Path -Parent $MyInvocation.MyCommand.Path
 $pluginSource = Join-Path $root "plugin"
@@ -62,10 +78,10 @@ function Install-UxpPlugin {
 
   $manifestPath = Join-Path $Source "manifest.json"
   if (-not (Test-Path $manifestPath)) {
-    throw "The plugin folder is missing manifest.json."
+    throw "插件目录缺少 manifest.json。 / The plugin folder is missing manifest.json."
   }
 
-  $manifest = Get-Content $manifestPath -Raw | ConvertFrom-Json
+  $manifest = Read-JsonFile $manifestPath
   $version = [string]$manifest.version
   $folderName = "${PluginId}_$version"
   $pluginsRoot = Join-Path $env:APPDATA "Adobe\UXP\Plugins\External"
@@ -80,19 +96,16 @@ function Install-UxpPlugin {
   Copy-Item $Source $pluginDir -Recurse
 
   $installedManifestPath = Join-Path $pluginDir "manifest.json"
-  $installedManifest = Get-Content $installedManifestPath -Raw | ConvertFrom-Json
+  $installedManifest = Read-JsonFile $installedManifestPath
   if ($installedManifest.host -is [System.Array]) {
     $installedManifest.host = $installedManifest.host[0]
-    [System.IO.File]::WriteAllText(
-      $installedManifestPath,
-      ($installedManifest | ConvertTo-Json -Depth 20)
-    )
+    Write-JsonFile $installedManifestPath ($installedManifest | ConvertTo-Json -Depth 20)
   }
 
   New-Item -ItemType Directory -Force -Path $infoDir | Out-Null
   $info = @{ plugins = @() }
   if (Test-Path $infoFile) {
-    $info = Get-Content $infoFile -Raw | ConvertFrom-Json
+    $info = Read-JsonFile $infoFile
     if (-not $info.plugins) {
       $info | Add-Member -NotePropertyName plugins -NotePropertyValue @() -Force
     }
@@ -114,24 +127,24 @@ function Install-UxpPlugin {
     versionString  = $version
   }
   $info.plugins = $kept
-  [System.IO.File]::WriteAllText($infoFile, ($info | ConvertTo-Json -Depth 20))
+  Write-JsonFile $infoFile ($info | ConvertTo-Json -Depth 20)
 
   return $pluginDir
 }
 
 if (-not (Test-Path (Join-Path $pluginSource "manifest.json"))) {
-  throw "Extract the zip, then run Install.bat from the extracted folder."
+  throw "请先解压 zip，再运行 安装 Install.bat。 / Extract the zip, then run 安装 Install.bat."
 }
 if (-not (Test-Path (Join-Path $generatorSource "src\index.js"))) {
-  throw "The generator folder is missing from this package."
+  throw "安装包缺少 generator 文件夹。 / The generator folder is missing from this package."
 }
 if (-not (Test-Path $ffmpegSource)) {
-  throw "ffmpeg.exe is missing from this package."
+  throw "安装包缺少 ffmpeg.exe。 / ffmpeg.exe is missing from this package."
 }
 
 $photoshopRoots = @(Get-PhotoshopRoots)
 if ($photoshopRoots.Count -eq 0) {
-  throw "Photoshop was not found. Install Photoshop 24.2 or later, then run Install.bat again."
+  throw "未找到 Photoshop。请安装 Photoshop 24.2 或更高版本后重新运行 安装 Install.bat。 / Photoshop was not found. Install Photoshop 24.2 or later, then run 安装 Install.bat again."
 }
 
 $pluginDir = Install-UxpPlugin -Source $pluginSource -PluginId $pluginId
@@ -148,9 +161,8 @@ foreach ($photoshopRoot in $photoshopRoots) {
     Remove-Item $generatorDir -Recurse -Force
   }
   Copy-Item $generatorSource $generatorDir -Recurse
-  Write-Host "Installed generator to $generatorDir"
+  Write-Host "已安装生成器插件 / Installed generator: $generatorDir"
 }
 
-Write-Host "Installed plugin to $pluginDir"
-Write-Host "Installed ffmpeg to $ffmpegDestDir"
-Write-Host "Enable Generator in Edit > Preferences > Plugins, then restart Photoshop."
+Write-Host "已安装面板 / Installed plugin: $pluginDir"
+Write-Host "已安装 ffmpeg / Installed ffmpeg: $ffmpegDestDir"
