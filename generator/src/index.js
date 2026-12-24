@@ -10,6 +10,21 @@
   const FPS = 25;
   const QUALITY_VALUES = { high: 90, low: 20, medium: 70 };
   const MAX_DIMENSION = 1280;
+  const DOCUMENT_ID_FLAGS = {
+    compInfo: false,
+    getCompLayerSettings: false,
+    getDefaultLayerFX: false,
+    getFullTextStyles: false,
+    getPathData: false,
+    getTextStyles: false,
+    imageInfo: true,
+    layerInfo: false,
+    selectedLayers: false,
+  };
+  const CAPTURE_INFO_FLAGS = {
+    ...DOCUMENT_ID_FLAGS,
+    layerInfo: true,
+  };
   const ROOT = path.join(getAppData(), "UXPToolkitDemo");
   const RECORDS = path.join(ROOT, "records");
   const ACTIVE = path.join(ROOT, "active.json");
@@ -25,6 +40,9 @@
   let pending = null;
   let exporting = false;
   let hadActiveDocument = false;
+  let threadedCapture = false;
+  let captureTimer = null;
+  let captureInfo = null;
   const recordIdByDocumentId = {};
 
   function emptyActive() {
@@ -176,52 +194,6 @@
     };
   }
 
-  function unionVisibleLayerBounds(parent, hideAll) {
-    if (!parent || !parent.layers) {
-      return null;
-    }
-    let bounds = null;
-    for (const layer of parent.layers) {
-      const isHidden = hideAll || !layer.visible;
-      if (isHidden) {
-        continue;
-      }
-      if (layer.bounds) {
-        bounds = bounds
-          ? {
-              bottom: Math.max(bounds.bottom, layer.bounds.bottom),
-              left: Math.min(bounds.left, layer.bounds.left),
-              right: Math.max(bounds.right, layer.bounds.right),
-              top: Math.min(bounds.top, layer.bounds.top),
-            }
-          : {
-              bottom: layer.bounds.bottom,
-              left: layer.bounds.left,
-              right: layer.bounds.right,
-              top: layer.bounds.top,
-            };
-      }
-      if (
-        layer.type === "layerSection" &&
-        layer.layers &&
-        layer.layers.length
-      ) {
-        const childBounds = unionVisibleLayerBounds(layer, isHidden);
-        if (childBounds) {
-          bounds = bounds
-            ? {
-                bottom: Math.max(bounds.bottom, childBounds.bottom),
-                left: Math.min(bounds.left, childBounds.left),
-                right: Math.max(bounds.right, childBounds.right),
-                top: Math.min(bounds.top, childBounds.top),
-              }
-            : childBounds;
-        }
-      }
-    }
-    return bounds;
-  }
-
   function pixmapBoundsInDocument(documentBounds, pixmap, output) {
     const { bounds } = pixmap;
     if (!bounds) {
@@ -253,6 +225,22 @@
 
   function canvasSaveSettings(documentBounds, pixmap) {
     const output = canvasOutputSize(documentBounds);
+    if (pixmap.width === output.width && pixmap.height === output.height) {
+      return {
+        extract: {
+          height: pixmap.height,
+          width: pixmap.width,
+          x: 0,
+          y: 0,
+        },
+        padding: {
+          bottom: 0,
+          left: 0,
+          right: 0,
+          top: 0,
+        },
+      };
+    }
     const canvas = boundsSize(documentBounds);
     const content = pixmapBoundsInDocument(documentBounds, pixmap, output);
     const visibleLeft = Math.max(content.left, documentBounds.left);
@@ -335,28 +323,66 @@
 
   function capturePixmapSettings(info) {
     const output = canvasOutputSize(info.bounds);
-    let contentMax = Math.max(
-      info.bounds.right - info.bounds.left,
-      info.bounds.bottom - info.bounds.top
-    );
-    const layerBounds = unionVisibleLayerBounds(info, false);
-    if (layerBounds) {
-      contentMax = Math.max(
-        contentMax,
-        layerBounds.right - layerBounds.left,
-        layerBounds.bottom - layerBounds.top
-      );
-    }
+    const canvasRect = {
+      bottom: info.bounds.bottom,
+      left: info.bounds.left,
+      right: info.bounds.right,
+      top: info.bounds.top,
+    };
     return {
-      clipToDocumentBounds: true,
-      maxDimension: Math.max(1, Math.ceil(contentMax * output.scale)),
-      scaleX: output.scale,
-      scaleY: output.scale,
+      inputRect: canvasRect,
+      maxDimension: Math.max(output.width, output.height),
+      outputRect: canvasRect,
+      thread: true,
     };
   }
 
-  async function capturePixmap(documentId) {
-    const info = await generator.getDocumentInfo(documentId);
+  function layerNeedsFreshInfo(layer) {
+    if (!layer || typeof layer !== "object") {
+      return false;
+    }
+    if (
+      layer.added ||
+      layer.removed ||
+      layer.rasterized ||
+      layer.layersAdjusted ||
+      layer.clipGroup ||
+      layer.adjustment ||
+      Object.hasOwn(layer, "visible")
+    ) {
+      return true;
+    }
+    return (
+      Array.isArray(layer.layers) && layer.layers.some(layerNeedsFreshInfo)
+    );
+  }
+
+  function needsFreshDocumentInfo(documentId, event) {
+    if (!captureInfo || captureInfo.id !== documentId) {
+      return true;
+    }
+    if (!event || event.flattened || event.merged || event.bounds) {
+      return true;
+    }
+    return (
+      !Array.isArray(event.layers) || event.layers.some(layerNeedsFreshInfo)
+    );
+  }
+
+  async function readCaptureInfo(documentId, event) {
+    if (!needsFreshDocumentInfo(documentId, event)) {
+      return captureInfo;
+    }
+    const info = await generator.getDocumentInfo(
+      documentId,
+      CAPTURE_INFO_FLAGS
+    );
+    captureInfo = info;
+    return info;
+  }
+
+  async function capturePixmap(documentId, event) {
+    const info = await readCaptureInfo(documentId, event);
     if (!info.bounds) {
       info.bounds = {
         bottom: info.height || 1,
@@ -367,29 +393,34 @@
     }
     const pixmapSettings = capturePixmapSettings(info);
     let pixmap = null;
-    if (info.layers && info.layers.length > 0) {
-      pixmap = await generator.getPixmap(
-        documentId,
-        {
-          firstLayerIndex: 0,
-          hidden: computeHiddenLayers(info),
-          lastLayerIndex: info.layers[0].index,
-        },
-        pixmapSettings
-      );
-    } else {
-      pixmap = await generator.getDocumentPixmap(documentId, pixmapSettings);
+    threadedCapture = true;
+    try {
+      if (info.layers && info.layers.length > 0) {
+        pixmap = await generator.getPixmap(
+          documentId,
+          {
+            firstLayerIndex: 0,
+            hidden: computeHiddenLayers(info),
+            lastLayerIndex: info.layers[0].index,
+          },
+          pixmapSettings
+        );
+      } else {
+        pixmap = await generator.getDocumentPixmap(documentId, pixmapSettings);
+      }
+    } finally {
+      threadedCapture = false;
     }
     return { documentBounds: info.bounds, pixmap };
   }
 
-  async function captureFrame(documentId, recordId) {
+  async function captureFrame(documentId, recordId, event) {
     const frames = listFrames(recordId);
     const filePath = path.join(
       recordDir(recordId),
       `${pad(frames.length + 1)}.jpg`
     );
-    const { documentBounds, pixmap } = await capturePixmap(documentId);
+    const { documentBounds, pixmap } = await capturePixmap(documentId, event);
     await savePixmap(pixmap, filePath, {
       ...canvasSaveSettings(documentBounds, pixmap),
       quality: readQuality(),
@@ -406,17 +437,17 @@
     }
   }
 
-  async function runCapture(documentId, recordId) {
+  async function runCapture(documentId, recordId, event) {
     if (capturing) {
-      pending = { documentId, recordId };
+      pending = { documentId, event, recordId };
       return;
     }
     capturing = true;
     try {
-      let current = { documentId, recordId };
+      let current = { documentId, event, recordId };
       while (current) {
         pending = null;
-        await captureFrame(current.documentId, current.recordId);
+        await captureFrame(current.documentId, current.recordId, current.event);
         current = pending;
         if (current && (active.id !== current.recordId || !active.recording)) {
           break;
@@ -491,9 +522,13 @@
 
   async function refreshActive() {
     ensureRoot();
+    if (active.recording && active.id && hadActiveDocument) {
+      publishActive();
+      return;
+    }
     let info = null;
     try {
-      info = await generator.getDocumentInfo();
+      info = await generator.getDocumentInfo(undefined, DOCUMENT_ID_FLAGS);
     } catch {
       hadActiveDocument = false;
       active = emptyActive();
@@ -710,6 +745,21 @@
     }
   }
 
+  function canvasLooksChanged(event) {
+    const ignoredKeys = {
+      active: true,
+      closed: true,
+      count: true,
+      file: true,
+      generatorSettings: true,
+      id: true,
+      selection: true,
+      timeStamp: true,
+      version: true,
+    };
+    return Object.keys(event).some((key) => !ignoredKeys[key]);
+  }
+
   async function handleImageChanged(event) {
     try {
       if (event.closed) {
@@ -722,20 +772,81 @@
       if (recordIdByDocumentId[event.id] !== active.id) {
         return;
       }
-      if (
-        !event.layers ||
-        !event.layers.some((layer) => layer.pixels === true)
-      ) {
+      if (!canvasLooksChanged(event)) {
         return;
       }
-      await runCapture(event.id, active.id);
+      pending = { documentId: event.id, event, recordId: active.id };
+      if (captureTimer) {
+        return;
+      }
+      captureTimer = setTimeout(() => {
+        captureTimer = null;
+        const next = pending;
+        pending = null;
+        if (!next || !active.recording || active.id !== next.recordId) {
+          return;
+        }
+        try {
+          void runCapture(next.documentId, next.recordId, next.event);
+        } catch (error) {
+          generator._logger.error(
+            "imageChanged capture error: ",
+            error.stack || error
+          );
+        }
+      }, 40);
     } catch (error) {
       generator._logger.error("imageChanged error: ", error.stack || error);
     }
   }
 
+  function enableThreadedPixmaps(nextGenerator) {
+    const sendFile = nextGenerator._sendJSXFile;
+    if (typeof sendFile !== "function" || sendFile.threadedPixmaps) {
+      return;
+    }
+    const sendThreaded = function sendThreaded(
+      jsxPath,
+      params,
+      sharedEngineSafe
+    ) {
+      if (
+        threadedCapture &&
+        params &&
+        typeof jsxPath === "string" &&
+        jsxPath.includes("getLayerPixmap")
+      ) {
+        params.thread = true;
+      }
+      return sendFile.call(nextGenerator, jsxPath, params, sharedEngineSafe);
+    };
+    sendThreaded.threadedPixmaps = true;
+    nextGenerator._sendJSXFile = sendThreaded;
+    const { getPixmap } = nextGenerator;
+    if (typeof getPixmap === "function" && !getPixmap.threadedPixmaps) {
+      const getThreadedPixmap = function getThreadedPixmap(
+        documentId,
+        layerSpec,
+        settings
+      ) {
+        const nextSettings = threadedCapture
+          ? { ...settings, thread: true }
+          : settings;
+        return getPixmap.call(
+          nextGenerator,
+          documentId,
+          layerSpec,
+          nextSettings
+        );
+      };
+      getThreadedPixmap.threadedPixmaps = true;
+      nextGenerator.getPixmap = getThreadedPixmap;
+    }
+  }
+
   function init(nextGenerator) {
     generator = nextGenerator;
+    enableThreadedPixmaps(generator);
     ensureRoot();
     writeJson(ACTIVE, emptyActive());
     setTimeout(() => {

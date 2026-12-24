@@ -31,6 +31,7 @@ interface CommandResult {
 }
 
 interface FsModule {
+  copyFile?: (srcPath: string, destPath: string) => Promise<number> | number;
   mkdir?: (
     path: string,
     options?: { recursive?: boolean }
@@ -38,12 +39,23 @@ interface FsModule {
   readFile: (
     path: string,
     options?: { encoding?: string }
-  ) => Promise<string> | string;
+  ) => Promise<ArrayBuffer | string> | ArrayBuffer | string;
   writeFile: (
     path: string,
-    data: string,
+    data: ArrayBuffer | string,
     options?: { encoding?: string }
   ) => Promise<void> | void;
+}
+
+interface SaveFile {
+  nativePath: string;
+}
+
+interface LocalFileSystem {
+  getFileForSaving: (
+    suggestedName: string,
+    options?: { types?: string[] }
+  ) => Promise<SaveFile | null>;
 }
 
 interface OsModule {
@@ -64,7 +76,7 @@ const emptyActive = function emptyActive(): ActiveRecord {
 const fs = fsModule as unknown as FsModule;
 const os = osModule as unknown as OsModule;
 const uxp = uxpModule as unknown as {
-  shell?: { openPath: (path: string, text: string) => Promise<void> | void };
+  storage?: { localFileSystem?: LocalFileSystem };
 };
 
 const canUseDisk = function canUseDisk() {
@@ -207,11 +219,32 @@ const readCommandResult = function readCommandResult() {
   );
 };
 
-const openPath = async function openPath(target: string) {
-  if (!uxp?.shell?.openPath) {
+const pickExportDestination = async function pickExportDestination() {
+  const localFileSystem = uxp?.storage?.localFileSystem;
+  if (!localFileSystem?.getFileForSaving) {
+    return null;
+  }
+  const file = await localFileSystem.getFileForSaving("Time-lapse.mp4", {
+    types: ["mp4"],
+  });
+  return file?.nativePath ?? null;
+};
+
+const copyExportedVideo = async function copyExportedVideo(
+  sourcePath: string,
+  destinationPath: string
+) {
+  if (!fs) {
     return;
   }
-  await uxp.shell.openPath(target, "Open exported video");
+  const source = toFileUrl(sourcePath);
+  const destination = toFileUrl(destinationPath);
+  if (typeof fs.copyFile === "function") {
+    await fs.copyFile(source, destination);
+    return;
+  }
+  const data = await fs.readFile(source);
+  await fs.writeFile(destination, data);
 };
 
 const durationFromCount = function durationFromCount(count: number) {
@@ -220,8 +253,9 @@ const durationFromCount = function durationFromCount(count: number) {
 
 export {
   canUseDisk,
+  copyExportedVideo,
   durationFromCount,
-  openPath,
+  pickExportDestination,
   readActive,
   readCommandResult,
   readPendingRecording,

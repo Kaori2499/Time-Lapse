@@ -20,8 +20,9 @@ import { Switch } from "@/components/ui/switch";
 import { t } from "@/i18n";
 import {
   canUseDisk,
+  copyExportedVideo,
   durationFromCount,
-  openPath,
+  pickExportDestination,
   readActive,
   readCommandResult,
   readPendingRecording,
@@ -35,6 +36,7 @@ import type { RecordQuality } from "@/record-store";
 interface RecordingSessionState {
   duration: string;
   quality: RecordQuality;
+  ready: boolean;
   recording: boolean;
   size: string;
 }
@@ -84,6 +86,7 @@ const RecordingSessionProvider = function RecordingSessionProvider({
   const [durationMs, setDurationMs] = useState(0);
   const [sizeBytes, setSizeBytes] = useState(0);
   const [quality, setQuality] = useState<RecordQuality>("medium");
+  const [ready, setReady] = useState(() => !canUseDisk());
   const intendedRecording = useRef<boolean | null>(null);
   const intendedQuality = useRef<RecordQuality | null>(null);
   const lastActiveId = useRef<string | null>(null);
@@ -148,10 +151,12 @@ const RecordingSessionProvider = function RecordingSessionProvider({
           clearing.current = false;
         } else {
           applyActive({ ...active, count: 0, sizeBytes: 0 }, pendingRecording);
+          setReady(true);
           return;
         }
       }
       applyActive(active, pendingRecording);
+      setReady(true);
     };
 
     void poll();
@@ -198,7 +203,15 @@ const RecordingSessionProvider = function RecordingSessionProvider({
     if (!canUseDisk()) {
       return;
     }
-    const exportAndOpen = async () => {
+    const exportAndSave = async () => {
+      const active = await readActive();
+      if (!active.id || active.count === 0) {
+        return;
+      }
+      const destination = await pickExportDestination();
+      if (!destination) {
+        return;
+      }
       const nonce = await requestCommand("export");
       if (nonce === null) {
         return;
@@ -215,14 +228,14 @@ const RecordingSessionProvider = function RecordingSessionProvider({
           return;
         }
         if (result.ok && result.exportPath) {
-          await openPath(result.exportPath);
+          await copyExportedVideo(result.exportPath, destination);
         }
       };
       window.setTimeout(() => {
         void check();
       }, 400);
     };
-    void exportAndOpen();
+    void exportAndSave();
   }, []);
 
   const value = useMemo(
@@ -230,6 +243,7 @@ const RecordingSessionProvider = function RecordingSessionProvider({
       state: {
         duration: formatClock(durationMs),
         quality,
+        ready,
         recording,
         size: formatSize(sizeBytes),
       },
@@ -245,6 +259,7 @@ const RecordingSessionProvider = function RecordingSessionProvider({
       durationMs,
       exportRecord,
       quality,
+      ready,
       recording,
       sizeBytes,
       updateQuality,
@@ -291,6 +306,34 @@ const RecordingSwitch = function RecordingSwitch() {
   );
 };
 
+const RecordingMetricValue = function RecordingMetricValue({
+  value,
+}: {
+  value: string;
+}) {
+  const {
+    state: { ready },
+  } = useRecordingSession();
+
+  if (!ready) {
+    return (
+      <span
+        aria-busy="true"
+        aria-live="polite"
+        className="text-muted-foreground text-xs leading-4"
+      >
+        {t("loading")}
+      </span>
+    );
+  }
+
+  return (
+    <span className="text-muted-foreground text-xs leading-4 tabular-nums">
+      {value}
+    </span>
+  );
+};
+
 const RecordingTimes = function RecordingTimes() {
   const {
     state: { duration },
@@ -299,9 +342,7 @@ const RecordingTimes = function RecordingTimes() {
   return (
     <Field orientation="horizontal">
       <FieldTitle className="flex-auto">{t("duration")}</FieldTitle>
-      <span className="text-muted-foreground text-xs leading-4 tabular-nums">
-        {duration}
-      </span>
+      <RecordingMetricValue value={duration} />
     </Field>
   );
 };
@@ -314,9 +355,7 @@ const RecordingSize = function RecordingSize() {
   return (
     <Field orientation="horizontal">
       <FieldTitle className="flex-auto">{t("size")}</FieldTitle>
-      <span className="text-muted-foreground text-xs leading-4 tabular-nums">
-        {size}
-      </span>
+      <RecordingMetricValue value={size} />
     </Field>
   );
 };

@@ -71,10 +71,6 @@ export const manifest: UxpManifest = {
     CSSNextSupport: true,
   },
   requiredPermissions: {
-    launchProcess: {
-      extensions: [".mp4", ""],
-      schemes: ["file"],
-    },
     localFileSystem: "fullAccess",
   },
   icons: [
