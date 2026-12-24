@@ -10,7 +10,7 @@ Time-lapse records each Photoshop canvas as its own time-lapse. Turn recording o
 
 ## Install
 
-1. Download [Time-lapse-1.0.0.zip](https://github.com/Kaori2499/Time-Lapse/releases/download/v1.0.0/Time-lapse-1.0.0.zip) and extract it.
+1. Download [Time-lapse-1.0.1.zip](https://github.com/Kaori2499/Time-Lapse/releases/download/v1.0.1-2026-12-24/Time-lapse-1.0.1.zip) and extract it.
 2. Open the extracted folder and run `Install.bat`.
 3. If the Generator copy fails, right-click `Install.bat` and choose **Run as administrator**.
 4. Open Photoshop and go to **Edit → Preferences → Plugins**.
@@ -26,7 +26,7 @@ The installer copies the panel into `%APPDATA%\Adobe\UXP\Plugins\External`, copi
 3. Click **Export video** to write an MP4 and open its folder.
 4. Click **Delete record**, then **Confirm**, to remove the current canvas recording.
 
-Each canvas stores its own frames under `%APPDATA%\UXPToolkitDemo\records`. Capture uses medium JPEG quality and a 1280 px long side.
+Each canvas stores its own frames under `%APPDATA%\UXPToolkitDemo\records`. Capture records only the canvas, fills the video with that canvas, and uses medium JPEG quality with a 1280 px long side.
 
 ## Build from source
 
@@ -36,7 +36,7 @@ bun run build
 bun run install-ps
 ```
 
-`bun run package` writes `release/Time-lapse-1.0.0.zip`.
+`bun run package` writes `release/Time-lapse-1.0.1.zip`.
 
 ## Icons
 

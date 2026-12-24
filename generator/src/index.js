@@ -156,11 +156,219 @@
     }, []);
   }
 
+  function boundsSize(bounds) {
+    return {
+      height: Math.max(1, bounds.bottom - bounds.top),
+      width: Math.max(1, bounds.right - bounds.left),
+    };
+  }
+
+  function canvasOutputSize(documentBounds) {
+    const size = boundsSize(documentBounds);
+    const scale = Math.min(
+      1,
+      MAX_DIMENSION / Math.max(size.width, size.height)
+    );
+    return {
+      height: Math.max(1, Math.round(size.height * scale)),
+      scale,
+      width: Math.max(1, Math.round(size.width * scale)),
+    };
+  }
+
+  function unionVisibleLayerBounds(parent, hideAll) {
+    if (!parent || !parent.layers) {
+      return null;
+    }
+    let bounds = null;
+    for (const layer of parent.layers) {
+      const isHidden = hideAll || !layer.visible;
+      if (isHidden) {
+        continue;
+      }
+      if (layer.bounds) {
+        bounds = bounds
+          ? {
+              bottom: Math.max(bounds.bottom, layer.bounds.bottom),
+              left: Math.min(bounds.left, layer.bounds.left),
+              right: Math.max(bounds.right, layer.bounds.right),
+              top: Math.min(bounds.top, layer.bounds.top),
+            }
+          : {
+              bottom: layer.bounds.bottom,
+              left: layer.bounds.left,
+              right: layer.bounds.right,
+              top: layer.bounds.top,
+            };
+      }
+      if (
+        layer.type === "layerSection" &&
+        layer.layers &&
+        layer.layers.length
+      ) {
+        const childBounds = unionVisibleLayerBounds(layer, isHidden);
+        if (childBounds) {
+          bounds = bounds
+            ? {
+                bottom: Math.max(bounds.bottom, childBounds.bottom),
+                left: Math.min(bounds.left, childBounds.left),
+                right: Math.max(bounds.right, childBounds.right),
+                top: Math.min(bounds.top, childBounds.top),
+              }
+            : childBounds;
+        }
+      }
+    }
+    return bounds;
+  }
+
+  function pixmapBoundsInDocument(documentBounds, pixmap, output) {
+    const { bounds } = pixmap;
+    if (!bounds) {
+      return {
+        bottom: documentBounds.top + pixmap.height / output.scale,
+        left: documentBounds.left,
+        right: documentBounds.left + pixmap.width / output.scale,
+        top: documentBounds.top,
+      };
+    }
+    const boundsWidth = Math.max(1, bounds.right - bounds.left);
+    const ratio = pixmap.width / boundsWidth;
+    const pixmapSpace =
+      output.scale !== 1 &&
+      Math.abs(ratio - 1) <= Math.abs(ratio - output.scale);
+    if (!pixmapSpace) {
+      return bounds;
+    }
+    const canvas = boundsSize(documentBounds);
+    const scaleX = output.width / canvas.width;
+    const scaleY = output.height / canvas.height;
+    return {
+      bottom: documentBounds.top + bounds.bottom / scaleY,
+      left: documentBounds.left + bounds.left / scaleX,
+      right: documentBounds.left + bounds.right / scaleX,
+      top: documentBounds.top + bounds.top / scaleY,
+    };
+  }
+
+  function canvasSaveSettings(documentBounds, pixmap) {
+    const output = canvasOutputSize(documentBounds);
+    const canvas = boundsSize(documentBounds);
+    const content = pixmapBoundsInDocument(documentBounds, pixmap, output);
+    const visibleLeft = Math.max(content.left, documentBounds.left);
+    const visibleTop = Math.max(content.top, documentBounds.top);
+    const visibleRight = Math.min(content.right, documentBounds.right);
+    const visibleBottom = Math.min(content.bottom, documentBounds.bottom);
+    if (visibleRight <= visibleLeft || visibleBottom <= visibleTop) {
+      return {
+        extract: { height: 0, width: 0, x: 0, y: 0 },
+        padding: {
+          bottom: output.height,
+          left: 0,
+          right: output.width,
+          top: 0,
+        },
+      };
+    }
+
+    const contentWidth = Math.max(1, content.right - content.left);
+    const contentHeight = Math.max(1, content.bottom - content.top);
+    const pixmapScaleX = pixmap.width / contentWidth;
+    const pixmapScaleY = pixmap.height / contentHeight;
+    let extractX = Math.max(
+      0,
+      Math.round((visibleLeft - content.left) * pixmapScaleX)
+    );
+    let extractY = Math.max(
+      0,
+      Math.round((visibleTop - content.top) * pixmapScaleY)
+    );
+    const extractRight = Math.min(
+      pixmap.width,
+      Math.round((visibleRight - content.left) * pixmapScaleX)
+    );
+    const extractBottom = Math.min(
+      pixmap.height,
+      Math.round((visibleBottom - content.top) * pixmapScaleY)
+    );
+    let extractWidth = Math.max(1, extractRight - extractX);
+    let extractHeight = Math.max(1, extractBottom - extractY);
+    const padLeft = Math.max(
+      0,
+      Math.round(
+        (visibleLeft - documentBounds.left) * (output.width / canvas.width)
+      )
+    );
+    const padTop = Math.max(
+      0,
+      Math.round(
+        (visibleTop - documentBounds.top) * (output.height / canvas.height)
+      )
+    );
+    if (extractX + extractWidth > pixmap.width) {
+      extractX = Math.max(0, pixmap.width - extractWidth);
+    }
+    if (extractY + extractHeight > pixmap.height) {
+      extractY = Math.max(0, pixmap.height - extractHeight);
+    }
+    if (padLeft + extractWidth > output.width) {
+      extractWidth = Math.max(1, output.width - padLeft);
+    }
+    if (padTop + extractHeight > output.height) {
+      extractHeight = Math.max(1, output.height - padTop);
+    }
+    return {
+      extract: {
+        height: extractHeight,
+        width: extractWidth,
+        x: extractX,
+        y: extractY,
+      },
+      padding: {
+        bottom: Math.max(0, output.height - padTop - extractHeight),
+        left: padLeft,
+        right: Math.max(0, output.width - padLeft - extractWidth),
+        top: padTop,
+      },
+    };
+  }
+
+  function capturePixmapSettings(info) {
+    const output = canvasOutputSize(info.bounds);
+    let contentMax = Math.max(
+      info.bounds.right - info.bounds.left,
+      info.bounds.bottom - info.bounds.top
+    );
+    const layerBounds = unionVisibleLayerBounds(info, false);
+    if (layerBounds) {
+      contentMax = Math.max(
+        contentMax,
+        layerBounds.right - layerBounds.left,
+        layerBounds.bottom - layerBounds.top
+      );
+    }
+    return {
+      clipToDocumentBounds: true,
+      maxDimension: Math.max(1, Math.ceil(contentMax * output.scale)),
+      scaleX: output.scale,
+      scaleY: output.scale,
+    };
+  }
+
   async function capturePixmap(documentId) {
     const info = await generator.getDocumentInfo(documentId);
-    const pixmapSettings = { maxDimension: MAX_DIMENSION };
+    if (!info.bounds) {
+      info.bounds = {
+        bottom: info.height || 1,
+        left: 0,
+        right: info.width || 1,
+        top: 0,
+      };
+    }
+    const pixmapSettings = capturePixmapSettings(info);
+    let pixmap = null;
     if (info.layers && info.layers.length > 0) {
-      return generator.getPixmap(
+      pixmap = await generator.getPixmap(
         documentId,
         {
           firstLayerIndex: 0,
@@ -169,8 +377,10 @@
         },
         pixmapSettings
       );
+    } else {
+      pixmap = await generator.getDocumentPixmap(documentId, pixmapSettings);
     }
-    return generator.getDocumentPixmap(documentId, pixmapSettings);
+    return { documentBounds: info.bounds, pixmap };
   }
 
   async function captureFrame(documentId, recordId) {
@@ -179,10 +389,9 @@
       recordDir(recordId),
       `${pad(frames.length + 1)}.jpg`
     );
-    const pixmap = await capturePixmap(documentId);
+    const { documentBounds, pixmap } = await capturePixmap(documentId);
     await savePixmap(pixmap, filePath, {
-      extract: { height: pixmap.height, width: pixmap.width, x: 0, y: 0 },
-      padding: { bottom: 0, left: 0, right: 0, top: 0 },
+      ...canvasSaveSettings(documentBounds, pixmap),
       quality: readQuality(),
     });
     if (frames.length === 0) {
