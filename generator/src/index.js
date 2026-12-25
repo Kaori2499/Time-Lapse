@@ -48,6 +48,7 @@
   function emptyActive() {
     return {
       count: 0,
+      documentName: null,
       exporting: false,
       exportPath: null,
       id: null,
@@ -118,6 +119,23 @@
 
   function isSavedFile(file) {
     return typeof file === "string" && /[\\/]/.test(file);
+  }
+
+  function documentDisplayName(info) {
+    if (info && typeof info.file === "string" && info.file) {
+      return path.basename(info.file);
+    }
+    if (info && typeof info.title === "string" && info.title) {
+      return info.title;
+    }
+    if (info && typeof info.name === "string" && info.name) {
+      return info.name;
+    }
+    return null;
+  }
+
+  function isRecordRecording(recordId) {
+    return Boolean(recordId && readRecordState(recordId).recording);
   }
 
   function listFrames(recordId) {
@@ -449,7 +467,7 @@
         pending = null;
         await captureFrame(current.documentId, current.recordId, current.event);
         current = pending;
-        if (current && (active.id !== current.recordId || !active.recording)) {
+        if (current && !isRecordRecording(current.recordId)) {
           break;
         }
       }
@@ -522,10 +540,6 @@
 
   async function refreshActive() {
     ensureRoot();
-    if (active.recording && active.id && hadActiveDocument) {
-      publishActive();
-      return;
-    }
     let info = null;
     try {
       info = await generator.getDocumentInfo(undefined, DOCUMENT_ID_FLAGS);
@@ -557,8 +571,9 @@
     const measured = measureRecord(recordId);
     active = {
       count: measured.count,
+      documentName: documentDisplayName(info),
       exporting,
-      exportPath: active.exportPath,
+      exportPath: active.id === recordId ? active.exportPath : null,
       id: recordId,
       recording: Boolean(state.recording),
       sizeBytes: measured.sizeBytes,
@@ -764,18 +779,27 @@
     try {
       if (event.closed) {
         await cleanupClosedDocuments();
+        await refreshActive();
         return;
       }
-      if (!active.recording || !active.id || event.id === undefined) {
+      if (event.id === undefined) {
         return;
       }
-      if (recordIdByDocumentId[event.id] !== active.id) {
-        return;
+      if (event.active) {
+        await refreshActive();
       }
       if (!canvasLooksChanged(event)) {
         return;
       }
-      pending = { documentId: event.id, event, recordId: active.id };
+      let recordId = recordIdByDocumentId[event.id];
+      if (!recordId) {
+        const resolved = await resolveRecordId(event.id);
+        recordId = resolved.recordId;
+      }
+      if (!isRecordRecording(recordId)) {
+        return;
+      }
+      pending = { documentId: event.id, event, recordId };
       if (captureTimer) {
         return;
       }
@@ -783,7 +807,7 @@
         captureTimer = null;
         const next = pending;
         pending = null;
-        if (!next || !active.recording || active.id !== next.recordId) {
+        if (!next || !isRecordRecording(next.recordId)) {
           return;
         }
         try {
@@ -853,6 +877,21 @@
       loop();
     }, 0);
     generator.addPhotoshopEventListener("imageChanged", handleImageChanged);
+    generator.addPhotoshopEventListener(
+      "generatorDocActivated",
+      handleDocumentActivated
+    );
+  }
+
+  async function handleDocumentActivated() {
+    try {
+      await refreshActive();
+    } catch (error) {
+      generator._logger.error(
+        "documentActivated error: ",
+        error.stack || error
+      );
+    }
   }
 
   exports.init = init;

@@ -10,6 +10,7 @@ type RecordQuality = "high" | "low" | "medium";
 
 interface ActiveRecord {
   count: number;
+  documentName: string | null;
   exporting: boolean;
   exportPath: string | null;
   id: string | null;
@@ -65,6 +66,7 @@ interface OsModule {
 const emptyActive = function emptyActive(): ActiveRecord {
   return {
     count: 0,
+    documentName: null,
     exporting: false,
     exportPath: null,
     id: null,
@@ -219,14 +221,26 @@ const readCommandResult = function readCommandResult() {
   );
 };
 
+const exportFileName = function exportFileName(documentName: string | null) {
+  const raw = documentName?.trim() || "Time-lapse";
+  const withoutExtension = raw.replace(/\.[^./\\]+$/u, "");
+  const safeName =
+    withoutExtension.replaceAll(/[<>:"/\\|?*]/gu, "_").trim() || "Time-lapse";
+  return `${safeName}.mp4`;
+};
+
 const pickExportDestination = async function pickExportDestination() {
   const localFileSystem = uxp?.storage?.localFileSystem;
   if (!localFileSystem?.getFileForSaving) {
     return null;
   }
-  const file = await localFileSystem.getFileForSaving("Time-lapse.mp4", {
-    types: ["mp4"],
-  });
+  const active = await readActive();
+  const file = await localFileSystem.getFileForSaving(
+    exportFileName(active.documentName),
+    {
+      types: ["mp4"],
+    }
+  );
   return file?.nativePath ?? null;
 };
 
