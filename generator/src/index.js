@@ -243,22 +243,6 @@
 
   function canvasSaveSettings(documentBounds, pixmap) {
     const output = canvasOutputSize(documentBounds);
-    if (pixmap.width === output.width && pixmap.height === output.height) {
-      return {
-        extract: {
-          height: pixmap.height,
-          width: pixmap.width,
-          x: 0,
-          y: 0,
-        },
-        padding: {
-          bottom: 0,
-          left: 0,
-          right: 0,
-          top: 0,
-        },
-      };
-    }
     const canvas = boundsSize(documentBounds);
     const content = pixmapBoundsInDocument(documentBounds, pixmap, output);
     const visibleLeft = Math.max(content.left, documentBounds.left);
@@ -341,16 +325,11 @@
 
   function capturePixmapSettings(info) {
     const output = canvasOutputSize(info.bounds);
-    const canvasRect = {
-      bottom: info.bounds.bottom,
-      left: info.bounds.left,
-      right: info.bounds.right,
-      top: info.bounds.top,
-    };
     return {
-      inputRect: canvasRect,
-      maxDimension: Math.max(output.width, output.height),
-      outputRect: canvasRect,
+      clipToDocumentBounds: true,
+      maxDimension: 10_000,
+      scaleX: output.scale,
+      scaleY: output.scale,
       thread: true,
     };
   }
