@@ -30,7 +30,7 @@
   const ACTIVE = path.join(ROOT, "active.json");
   const COMMAND = path.join(ROOT, "command.json");
   const RESULT = path.join(ROOT, "command-result.json");
-  const PENDING = path.join(ROOT, "pending-recording.json");
+  const RECORDING_FILE = path.join(ROOT, "recording.json");
   const QUALITY_FILE = path.join(ROOT, "quality.json");
   const FFMPEG = path.join(ROOT, "ffmpeg", "ffmpeg.exe");
 
@@ -134,8 +134,12 @@
     return null;
   }
 
-  function isRecordRecording(recordId) {
-    return Boolean(recordId && readRecordState(recordId).recording);
+  function isRecording() {
+    return readJson(RECORDING_FILE, { recording: false }).recording === true;
+  }
+
+  function writeRecording(recording) {
+    writeJson(RECORDING_FILE, { recording: Boolean(recording) });
   }
 
   function listFrames(recordId) {
@@ -160,7 +164,6 @@
 
   function readRecordState(recordId) {
     return {
-      recording: false,
       saved: false,
       ...readJson(statePath(recordId), {}),
     };
@@ -446,7 +449,7 @@
         pending = null;
         await captureFrame(current.documentId, current.recordId, current.event);
         current = pending;
-        if (current && !isRecordRecording(current.recordId)) {
+        if (current && !isRecording()) {
           break;
         }
       }
@@ -504,17 +507,10 @@
     }
 
     recordIdByDocumentId[documentId] = recordId;
-    const recording = collided ? false : Boolean(settings.recording);
-    if (
-      settings.recordId !== recordId ||
-      Boolean(settings.recording) !== recording
-    ) {
-      await generator.setDocumentSettingsForPlugin(
-        { recordId, recording },
-        PLUGIN
-      );
+    if (settings.recordId !== recordId) {
+      await generator.setDocumentSettingsForPlugin({ recordId }, PLUGIN);
     }
-    return { recordId, recording };
+    return recordId;
   }
 
   async function refreshActive() {
@@ -530,23 +526,10 @@
     }
 
     hadActiveDocument = true;
-    const { recordId, recording } = await resolveRecordId(info.id);
+    const recordId = await resolveRecordId(info.id);
     fs.mkdirSync(recordDir(recordId), { recursive: true });
     const saved = isSavedFile(info.file);
-    const existing = readJson(statePath(recordId), null);
-    let state = existing
-      ? writeRecordState(recordId, { saved })
-      : writeRecordState(recordId, { recording, saved });
-    const pendingRecording = readJson(PENDING, null);
-    if (
-      pendingRecording &&
-      typeof pendingRecording.recording === "boolean" &&
-      (pendingRecording.id === null || pendingRecording.id === recordId)
-    ) {
-      state = writeRecordState(recordId, {
-        recording: pendingRecording.recording,
-      });
-    }
+    writeRecordState(recordId, { saved });
     const measured = measureRecord(recordId);
     active = {
       count: measured.count,
@@ -554,7 +537,7 @@
       exporting,
       exportPath: active.id === recordId ? active.exportPath : null,
       id: recordId,
-      recording: Boolean(state.recording),
+      recording: isRecording(),
       sizeBytes: measured.sizeBytes,
     };
     writeJson(ACTIVE, active);
@@ -575,46 +558,20 @@
     writeJson(ACTIVE, active);
   }
 
-  async function applyRecording(recordId, recording) {
-    writeRecordState(recordId, { recording });
+  function syncRecordingFromDisk() {
+    const recording = isRecording();
+    if (recording === active.recording) {
+      return;
+    }
     active.recording = recording;
-    try {
-      await generator.setDocumentSettingsForPlugin(
-        { recordId, recording },
-        PLUGIN
-      );
-    } catch (error) {
-      generator._logger.error("sync recording error: ", error.stack || error);
-    }
     publishActive();
-  }
-
-  async function syncRecordingFromDisk() {
-    if (!active.id) {
-      return;
-    }
-    const pending = readJson(PENDING, null);
-    if (
-      pending &&
-      typeof pending.recording === "boolean" &&
-      (pending.id === null || pending.id === active.id)
-    ) {
-      await applyRecording(active.id, pending.recording);
-      fs.rmSync(PENDING, { force: true });
-      return;
-    }
-    const state = readRecordState(active.id);
-    if (Boolean(state.recording) === active.recording) {
-      return;
-    }
-    await applyRecording(active.id, Boolean(state.recording));
   }
 
   function deleteRecord(recordId) {
     const { saved } = readRecordState(recordId);
     fs.rmSync(recordDir(recordId), { recursive: true, force: true });
     fs.mkdirSync(recordDir(recordId), { recursive: true });
-    writeRecordState(recordId, { recording: active.recording, saved });
+    writeRecordState(recordId, { saved });
     if (active.id === recordId) {
       active.exportPath = null;
       publishActive();
@@ -727,7 +684,7 @@
     while (true) {
       try {
         await refreshActive();
-        await syncRecordingFromDisk();
+        syncRecordingFromDisk();
         await processCommand();
         await cleanupClosedDocuments();
       } catch (error) {
@@ -770,13 +727,12 @@
       if (!canvasLooksChanged(event)) {
         return;
       }
+      if (!isRecording()) {
+        return;
+      }
       let recordId = recordIdByDocumentId[event.id];
       if (!recordId) {
-        const resolved = await resolveRecordId(event.id);
-        recordId = resolved.recordId;
-      }
-      if (!isRecordRecording(recordId)) {
-        return;
+        recordId = await resolveRecordId(event.id);
       }
       pending = { documentId: event.id, event, recordId };
       if (captureTimer) {
@@ -786,7 +742,7 @@
         captureTimer = null;
         const next = pending;
         pending = null;
-        if (!next || !isRecordRecording(next.recordId)) {
+        if (!next || !isRecording()) {
           return;
         }
         try {
@@ -851,6 +807,9 @@
     generator = nextGenerator;
     enableThreadedPixmaps(generator);
     ensureRoot();
+    if (!fs.existsSync(RECORDING_FILE)) {
+      writeRecording(false);
+    }
     writeJson(ACTIVE, emptyActive());
     setTimeout(() => {
       loop();

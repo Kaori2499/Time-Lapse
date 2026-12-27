@@ -155,8 +155,8 @@ const readActive = async function readActive() {
   };
 };
 
-const pendingPath = function pendingPath() {
-  return joinPath(rootPath(), "pending-recording.json");
+const recordingPath = function recordingPath() {
+  return joinPath(rootPath(), "recording.json");
 };
 
 const qualityPath = function qualityPath() {
@@ -176,26 +176,17 @@ const setQuality = async function setQuality(quality: RecordQuality) {
   return quality;
 };
 
-const readPendingRecording = function readPendingRecording() {
-  return readJson<{ id: string | null; recording: boolean } | null>(
-    pendingPath(),
-    null
-  );
+const readRecording = async function readRecording() {
+  if (!canUseDisk()) {
+    return false;
+  }
+  const stored = await readJson<{ recording?: unknown }>(recordingPath(), {});
+  return stored.recording === true;
 };
 
 const setRecording = async function setRecording(recording: boolean) {
-  const active = await readActive();
-  await writeJson(pendingPath(), { id: active.id, recording });
-  if (!active.id) {
-    return { ...active, recording };
-  }
-  const statePath = joinPath(rootPath(), "records", active.id, "state.json");
-  const state = await readJson<{ recording?: boolean; saved?: boolean }>(
-    statePath,
-    {}
-  );
-  await writeJson(statePath, { ...state, recording });
-  return { ...active, recording };
+  await writeJson(recordingPath(), { recording });
+  return recording;
 };
 
 const requestCommand = async function requestCommand(
@@ -272,8 +263,8 @@ export {
   pickExportDestination,
   readActive,
   readCommandResult,
-  readPendingRecording,
   readQuality,
+  readRecording,
   requestCommand,
   setQuality,
   setRecording,

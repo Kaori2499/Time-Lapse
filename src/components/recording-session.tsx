@@ -25,8 +25,8 @@ import {
   pickExportDestination,
   readActive,
   readCommandResult,
-  readPendingRecording,
   readQuality,
+  readRecording,
   requestCommand,
   setQuality as writeQuality,
   setRecording as writeRecording,
@@ -89,16 +89,12 @@ const RecordingSessionProvider = function RecordingSessionProvider({
   const [ready, setReady] = useState(() => !canUseDisk());
   const intendedRecording = useRef<boolean | null>(null);
   const intendedQuality = useRef<RecordQuality | null>(null);
-  const lastActiveId = useRef<string | null>(null);
   const clearing = useRef(false);
   const clearStarted = useRef(0);
 
   const applyActive = useCallback(
-    (
-      active: { count: number; recording: boolean; sizeBytes: number },
-      pendingRecording: boolean | null
-    ) => {
-      setRecording(pendingRecording ?? active.recording);
+    (active: { count: number; sizeBytes: number }, nextRecording: boolean) => {
+      setRecording(nextRecording);
       setDurationMs(durationFromCount(active.count));
       setSizeBytes(active.sizeBytes);
     },
@@ -113,21 +109,11 @@ const RecordingSessionProvider = function RecordingSessionProvider({
     let cancelled = false;
     const poll = async () => {
       const active = await readActive();
-      const pending = await readPendingRecording();
+      const storedRecording = await readRecording();
       const storedQuality = await readQuality();
-      const pendingMatches =
-        pending &&
-        typeof pending.recording === "boolean" &&
-        (pending.id === null || pending.id === active.id);
-      if (lastActiveId.current !== active.id && !pendingMatches) {
-        intendedRecording.current = null;
-      }
-      lastActiveId.current = active.id;
       if (
         intendedRecording.current !== null &&
-        active.id &&
-        active.recording === intendedRecording.current &&
-        !pendingMatches
+        storedRecording === intendedRecording.current
       ) {
         intendedRecording.current = null;
       }
@@ -141,21 +127,19 @@ const RecordingSessionProvider = function RecordingSessionProvider({
         return;
       }
       setQuality(intendedQuality.current ?? storedQuality);
-      const pendingRecording = pendingMatches
-        ? pending.recording
-        : intendedRecording.current;
+      const nextRecording = intendedRecording.current ?? storedRecording;
       if (clearing.current) {
         const cleared = active.count === 0 && active.sizeBytes === 0;
         const timedOut = Date.now() - clearStarted.current > 5000;
         if (cleared || timedOut) {
           clearing.current = false;
         } else {
-          applyActive({ ...active, count: 0, sizeBytes: 0 }, pendingRecording);
+          applyActive({ count: 0, sizeBytes: 0 }, nextRecording);
           setReady(true);
           return;
         }
       }
-      applyActive(active, pendingRecording);
+      applyActive(active, nextRecording);
       setReady(true);
     };
 
